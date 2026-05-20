@@ -107,6 +107,83 @@ export class StorageService {
     return `uploads/widgets/${widgetId}/sessions/${sessionHash}/${nanoid(12)}-${safeName}`;
   }
 
+  buildKnowledgeStorageKey(widgetId: string, fileName: string): string {
+    const safeName = sanitizeFileName(fileName);
+    return `knowledge/widgets/${widgetId}/${nanoid(12)}-${safeName}`;
+  }
+
+  assertKnowledgeKeyScope(storageKey: string, widgetId: string): void {
+    const prefix = `knowledge/widgets/${widgetId}/`;
+    if (!storageKey.startsWith(prefix)) {
+      throw new BadRequestException({
+        code: 'INVALID_STORAGE_KEY',
+        message: 'Knowledge file does not belong to this widget',
+      });
+    }
+  }
+
+  validateKnowledgeUpload(fileName: string, mimeType: string, fileSize: number): void {
+    const kind = classifyMime(mimeType);
+    if (kind !== 'document') {
+      throw new BadRequestException({
+        code: 'FILE_TYPE_NOT_ALLOWED',
+        message: 'Only PDF, DOCX, and TXT files are supported for knowledge base',
+      });
+    }
+    const max = maxBytesForKind('document');
+    if (fileSize <= 0 || fileSize > max) {
+      throw new BadRequestException({
+        code: 'FILE_TOO_LARGE',
+        message: `File exceeds maximum size (${Math.round(max / (1024 * 1024))} MB)`,
+      });
+    }
+    if (!fileName.trim()) {
+      throw new BadRequestException({
+        code: 'INVALID_FILE_NAME',
+        message: 'File name is required',
+      });
+    }
+  }
+
+  async createPresignedKnowledgeUpload(input: {
+    widgetId: string;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+  }): Promise<PresignResult> {
+    this.assertEnabled();
+    this.validateKnowledgeUpload(
+      input.fileName,
+      input.mimeType,
+      input.fileSize,
+    );
+    const storageKey = this.buildKnowledgeStorageKey(
+      input.widgetId,
+      input.fileName,
+    );
+
+    const command = new PutObjectCommand({
+      Bucket: this.bucket!,
+      Key: storageKey,
+      ContentType: input.mimeType,
+      ContentLength: input.fileSize,
+    });
+
+    const uploadUrl = await getSignedUrl(this.client!, command, {
+      expiresIn: this.uploadExpiresSec,
+    });
+
+    return {
+      uploadUrl,
+      storageKey,
+      kind: 'document',
+      mimeType: input.mimeType,
+      fileName: sanitizeFileName(input.fileName),
+      fileSize: input.fileSize,
+      expiresIn: this.uploadExpiresSec,
+    };
+  }
+
   assertKeyScope(storageKey: string, widgetId: string, sessionId: string): void {
     const sessionHash = createHash('sha256')
       .update(sessionId)

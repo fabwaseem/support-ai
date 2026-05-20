@@ -16,6 +16,7 @@ import { DocumentExtractorService } from '../storage/document-extractor.service'
 import { classifyMime } from '../storage/file-policy';
 import { StorageService } from '../storage/storage.service';
 import { OpenAIService } from '../openai/openai.service';
+import { RagService } from '../rag/rag.service';
 import type { ChatMessage } from '../openai/types';
 import type { AttachmentRefDto } from './dto/attachment-ref.dto';
 import type { ChatMessageDto } from './dto/chat-message.dto';
@@ -29,9 +30,15 @@ type ResolvedWidget = {
   model: PrismaAIModel;
   temperature: number;
   maxTokens: number;
+  businessContext: string;
+  ragEnabled: boolean;
+  ragTopK: number;
   allowedOrigins: string[];
   company: { name: string };
 };
+
+const HANDOFF_PATTERN =
+  /\b(agent|human|representative|real person|speak to someone|talk to someone|customer service)\b/i;
 
 @Injectable()
 export class ChatService {
@@ -40,6 +47,7 @@ export class ChatService {
     private readonly openai: OpenAIService,
     private readonly storage: StorageService,
     private readonly documents: DocumentExtractorService,
+    private readonly rag: RagService,
   ) {}
 
   async getWidgetConfig(publicKey: string) {
@@ -166,10 +174,39 @@ export class ChatService {
       include: { attachments: true },
     });
 
-    const systemPrompt = widget.systemPrompt.replace(
-      /{{COMPANY_NAME}}/g,
-      widget.company.name,
-    );
+    const queryForRag = text || attachments.map((a) => a.fileName).join(' ');
+    const ragMatches =
+      widget.ragEnabled && queryForRag.trim()
+        ? await this.rag.search(widget.id, queryForRag, widget.ragTopK)
+        : [];
+
+    if (this.shouldHandoff(queryForRag, widget.ragEnabled, ragMatches)) {
+      const handoff = this.buildHandoffReply(widget.company.name);
+      const saved = await this.prisma.message.create({
+        data: {
+          conversationId: conversation.id,
+          role: PrismaMessageRole.assistant,
+          content: handoff,
+          model: 'handoff',
+        },
+      });
+      return {
+        conversationId: conversation.id,
+        messageId: saved.id,
+        role: 'assistant' as const,
+        content: handoff,
+        createdAt: saved.createdAt,
+        userMessage: {
+          id: userMessage.id,
+          role: 'user' as const,
+          content: userMessage.content,
+          createdAt: userMessage.createdAt,
+          attachments: await this.mapAttachments(userMessage.attachments),
+        },
+      };
+    }
+
+    const systemPrompt = this.buildSystemPrompt(widget, ragMatches);
 
     const messages: ChatMessage[] = [
       { role: 'system', content: systemPrompt },
@@ -410,5 +447,43 @@ export class ChatService {
 
   private hashSession(sessionId: string) {
     return createHash('sha256').update(sessionId).digest('hex').slice(0, 32);
+  }
+
+  private buildSystemPrompt(
+    widget: ResolvedWidget,
+    ragMatches: Awaited<ReturnType<RagService['search']>>,
+  ): string {
+    let prompt = widget.systemPrompt.replace(
+      /{{COMPANY_NAME}}/g,
+      widget.company.name,
+    );
+
+    const context = widget.businessContext.trim();
+    if (context) {
+      prompt += `\n\n## Business context\n${context}`;
+    }
+
+    const ragContext = this.rag.formatContext(ragMatches);
+    if (ragContext) {
+      const weak = this.rag.isLowConfidence(ragMatches);
+      prompt += `\n\n## Knowledge base\nUse the excerpts below as your primary source. Quote specific facts (names, emails, phone numbers, dates) when they appear in the text. Do not invent details.\n${weak ? 'Retrieval confidence is low — only state facts clearly present in the excerpts.\n' : ''}\n${ragContext}`;
+    } else if (widget.ragEnabled) {
+      prompt +=
+        '\n\n## Knowledge base\nNo matching excerpts were retrieved. Say you could not find that in the uploaded knowledge base. Do not guess.';
+    }
+
+    return prompt;
+  }
+
+  private shouldHandoff(
+    userText: string,
+    _ragEnabled: boolean,
+    _ragMatches: Awaited<ReturnType<RagService['search']>>,
+  ): boolean {
+    return HANDOFF_PATTERN.test(userText);
+  }
+
+  private buildHandoffReply(companyName: string): string {
+    return `I want to make sure you get the right help. I do not have enough confidence to answer that from ${companyName}'s knowledge base. Please contact our support team and a human agent can assist you.`;
   }
 }

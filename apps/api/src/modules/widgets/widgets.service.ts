@@ -30,6 +30,9 @@ type WidgetRow = {
   model: PrismaAIModel;
   temperature: number;
   maxTokens: number;
+  businessContext: string;
+  ragEnabled: boolean;
+  ragTopK: number;
   allowedOrigins: string[];
   createdAt: Date;
   updatedAt: Date;
@@ -102,6 +105,10 @@ export class WidgetsService {
     if (dto.allowedOrigins !== undefined)
       data.allowedOrigins = dto.allowedOrigins;
     if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.businessContext !== undefined)
+      data.businessContext = dto.businessContext;
+    if (dto.ragEnabled !== undefined) data.ragEnabled = dto.ragEnabled;
+    if (dto.ragTopK !== undefined) data.ragTopK = dto.ragTopK;
 
     const updated = await this.prisma.widget.update({
       where: { id },
@@ -202,6 +209,9 @@ export class WidgetsService {
             : AIModel.GPT4OMini,
       temperature: widget.temperature,
       maxTokens: widget.maxTokens,
+      businessContext: widget.businessContext,
+      ragEnabled: widget.ragEnabled,
+      ragTopK: widget.ragTopK,
       allowedOrigins: widget.allowedOrigins,
       createdAt: widget.createdAt,
       updatedAt: widget.updatedAt,

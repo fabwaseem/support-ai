@@ -15,11 +15,14 @@ export class DocumentExtractorService {
     storageKey: string,
     mimeType: string,
     fileName: string,
+    options?: { forKnowledge?: boolean },
   ): Promise<string> {
     try {
       const buffer = await this.storage.getObjectBytes(storageKey);
       const text = await this.extractFromBuffer(buffer, mimeType, fileName);
-      return this.truncate(text);
+      return options?.forKnowledge
+        ? this.truncatePreserve(text)
+        : this.truncate(text);
     } catch (err) {
       this.logger.warn(
         { err, storageKey, fileName },
@@ -63,6 +66,12 @@ export class DocumentExtractorService {
 
   private truncate(text: string): string {
     const trimmed = text.replace(/\s+/g, ' ').trim();
+    if (trimmed.length <= MAX_CHARS) return trimmed;
+    return `${trimmed.slice(0, MAX_CHARS)}\n\n[Document truncated due to length.]`;
+  }
+
+  private truncatePreserve(text: string): string {
+    const trimmed = text.replace(/\r\n/g, '\n').trim();
     if (trimmed.length <= MAX_CHARS) return trimmed;
     return `${trimmed.slice(0, MAX_CHARS)}\n\n[Document truncated due to length.]`;
   }

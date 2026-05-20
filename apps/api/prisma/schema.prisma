@@ -99,6 +99,18 @@ enum AttachmentKind {
   document
 }
 
+enum KnowledgeDocStatus {
+  pending
+  indexing
+  ready
+  failed
+}
+
+enum KnowledgeSourceType {
+  upload
+  text
+}
+
 // ──────────────── Business models ────────────────
 
 model Company {
@@ -138,13 +150,18 @@ model Widget {
   temperature  Float   @default(0.7)
   maxTokens    Int     @default(512)
 
+  businessContext String @default("")
+  ragEnabled      Boolean @default(true)
+  ragTopK         Int     @default(5)
+
   allowedOrigins String[] @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  conversations Conversation[]
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  conversations      Conversation[]
+  knowledgeDocuments KnowledgeDocument[]
 
   @@index([companyId])
   @@map("widgets")
@@ -198,4 +215,42 @@ model MessageAttachment {
 
   @@index([messageId])
   @@map("message_attachments")
+}
+
+model KnowledgeDocument {
+  id             String               @id @default(cuid())
+  widgetId       String
+  title          String
+  sourceType     KnowledgeSourceType
+  fileName       String?
+  mimeType       String?
+  storageKey     String?              @unique
+  contentPreview String               @default("")
+  fullTextLength Int                  @default(0)
+  status         KnowledgeDocStatus   @default(pending)
+  errorMessage   String?
+  chunkCount     Int                  @default(0)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  widget Widget           @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+  chunks KnowledgeChunk[]
+
+  @@index([widgetId])
+  @@map("knowledge_documents")
+}
+
+model KnowledgeChunk {
+  id         String @id @default(cuid())
+  documentId String
+  widgetId   String
+  chunkIndex Int
+  content    String
+  embedding  Json
+
+  document KnowledgeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([widgetId])
+  @@index([documentId])
+  @@map("knowledge_chunks")
 }

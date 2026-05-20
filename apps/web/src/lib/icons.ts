@@ -30,4 +30,8 @@ export {
   Moon,
   Code,
   Palette,
+  BookOpen,
+  FileText,
+  Upload,
+  RefreshCw,
 } from "lucide-react";

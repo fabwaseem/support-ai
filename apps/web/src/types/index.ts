@@ -33,6 +33,9 @@ export type Widget = {
   model: AIModel;
   temperature: number;
   maxTokens: number;
+  businessContext: string;
+  ragEnabled: boolean;
+  ragTopK: number;
 
   allowedOrigins: string[];
 
@@ -76,6 +79,29 @@ export type ConversationsList = {
   total: number;
   limit: number;
   offset: number;
+};
+
+export type KnowledgeDocStatus = "pending" | "indexing" | "ready" | "failed";
+export type KnowledgeSourceType = "upload" | "text";
+
+export type KnowledgeDocument = {
+  id: string;
+  widgetId: string;
+  title: string;
+  sourceType: KnowledgeSourceType;
+  fileName: string | null;
+  mimeType: string | null;
+  contentPreview: string;
+  fullTextLength: number;
+  status: KnowledgeDocStatus;
+  errorMessage: string | null;
+  chunkCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type KnowledgeDocumentContent = KnowledgeDocument & {
+  content: string;
 };
 
 export type ConversationDetail = {

@@ -24,6 +24,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { ColorPicker } from "@/components/widgets/color-picker";
 import { TagInput } from "@/components/widgets/tag-input";
+import { KnowledgeManager } from "@/components/widgets/knowledge-manager";
 import { WidgetPreview } from "@/components/widgets/widget-preview";
 import { api } from "@/lib/api";
 import { Loader2, Sparkles } from "@/lib/icons";
@@ -87,6 +88,9 @@ function CustomizeForm({
       model: widget.model,
       temperature: widget.temperature,
       maxTokens: widget.maxTokens,
+      businessContext: widget.businessContext ?? "",
+      ragEnabled: widget.ragEnabled ?? true,
+      ragTopK: widget.ragTopK ?? 5,
       allowedOrigins: widget.allowedOrigins,
       isActive: widget.isActive,
     },
@@ -171,7 +175,7 @@ function CustomizeForm({
       <div>
         <PageHeader
           title="Customize"
-          description="Appearance, AI behavior, and limits."
+          description="Appearance, AI behavior, knowledge base, and limits."
           actions={
             <Button type="submit" disabled={!isDirty || isSubmitting}>
               {isSubmitting ? (
@@ -187,6 +191,7 @@ function CustomizeForm({
             <TabsList className="border-b">
               <TabsTrigger value="appearance">Appearance</TabsTrigger>
               <TabsTrigger value="ai">AI</TabsTrigger>
+              <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
               <TabsTrigger value="limits">Limits</TabsTrigger>
             </TabsList>
 
@@ -314,6 +319,65 @@ function CustomizeForm({
                 </p>
               </div>
 
+              <div className="space-y-1.5">
+                <Label htmlFor="businessContext">Business context</Label>
+                <Textarea
+                  id="businessContext"
+                  rows={5}
+                  placeholder="Shipping times, return window, support hours, brand tone…"
+                  className="text-sm"
+                  {...register("businessContext")}
+                />
+                <p className="text-muted-foreground text-xs">
+                  Always included in the AI system message alongside retrieved
+                  knowledge base excerpts.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between rounded-md border p-4">
+                <div>
+                  <div className="text-foreground text-sm font-medium">
+                    Knowledge base (RAG)
+                  </div>
+                  <p className="text-muted-foreground text-xs">
+                    Retrieve relevant document chunks before each reply.
+                  </p>
+                </div>
+                <Controller
+                  control={control}
+                  name="ragEnabled"
+                  render={({ field }) => (
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  )}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Retrieval depth (top K)</Label>
+                <Controller
+                  control={control}
+                  name="ragTopK"
+                  render={({ field }) => (
+                    <Select
+                      value={String(field.value)}
+                      onValueChange={(v) => field.onChange(Number(v))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="3">3 chunks</SelectItem>
+                        <SelectItem value="5">5 chunks</SelectItem>
+                        <SelectItem value="8">8 chunks</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label>
@@ -374,6 +438,10 @@ function CustomizeForm({
                   </div>
                 ) : null}
               </div>
+            </TabsContent>
+
+            <TabsContent value="knowledge" className="space-y-5 p-6">
+              <KnowledgeManager widgetId={widget.id} />
             </TabsContent>
 
             <TabsContent value="limits" className="space-y-5 p-6">

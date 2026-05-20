@@ -26,6 +26,36 @@ export class OpenAIService {
     });
   }
 
+  private readonly embeddingModel = 'text-embedding-3-small';
+
+  async embed(text: string): Promise<number[]> {
+    const input = text.trim().slice(0, 8000);
+    if (!input) return [];
+
+    const res = await this.client.embeddings.create({
+      model: this.embeddingModel,
+      input,
+    });
+
+    return res.data[0]?.embedding ?? [];
+  }
+
+  async embedMany(texts: string[]): Promise<number[][]> {
+    const inputs = texts
+      .map((t) => t.trim().slice(0, 8000))
+      .filter((t) => t.length > 0);
+    if (inputs.length === 0) return [];
+
+    const res = await this.client.embeddings.create({
+      model: this.embeddingModel,
+      input: inputs,
+    });
+
+    return res.data
+      .sort((a, b) => a.index - b.index)
+      .map((row) => row.embedding);
+  }
+
   async chat(input: ChatCompletionInput): Promise<ChatCompletionResult> {
     const model = input.model || this.defaultModel;
     const start = Date.now();

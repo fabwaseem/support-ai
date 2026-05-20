@@ -26,6 +26,9 @@ export const widgetUpdateSchema = z.object({
   model: aiModelSchema,
   temperature: z.number().min(0).max(1),
   maxTokens: z.number().int().min(256).max(2048),
+  businessContext: z.string().max(8000),
+  ragEnabled: z.boolean(),
+  ragTopK: z.number().int().min(1).max(12),
   allowedOrigins: z.array(z.string()),
   isActive: z.boolean(),
 });

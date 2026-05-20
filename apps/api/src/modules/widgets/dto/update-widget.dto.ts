@@ -90,4 +90,20 @@ export class UpdateWidgetDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  businessContext?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  ragEnabled?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  ragTopK?: number;
 }

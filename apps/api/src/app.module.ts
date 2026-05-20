@@ -18,6 +18,7 @@ import { WidgetsModule } from './modules/widgets/widgets.module';
 import { OpenAIModule } from './modules/openai/openai.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { StorageModule } from './modules/storage/storage.module';
 
 @Module({
@@ -82,6 +83,7 @@ import { StorageModule } from './modules/storage/storage.module';
     OpenAIModule,
     ChatModule,
     ConversationsModule,
+    KnowledgeModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
