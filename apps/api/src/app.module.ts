@@ -1,0 +1,86 @@
+import * as crypto from "node:crypto";
+import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { LoggerModule } from "nestjs-pino";
+
+import { configuration } from "./config/configuration";
+import { validateEnv } from "./config/env.validation";
+import { SessionGuard } from "./common/guards/session.guard";
+import { PrismaModule } from "./prisma/prisma.module";
+import { HealthModule } from "./health/health.module";
+import { AuthModule } from "./modules/auth/auth.module";
+import { UsersModule } from "./modules/users/users.module";
+import { CompaniesModule } from "./modules/companies/companies.module";
+import { WidgetsModule } from "./modules/widgets/widgets.module";
+import { OpenAIModule } from "./modules/openai/openai.module";
+import { ChatModule } from "./modules/chat/chat.module";
+import { ConversationsModule } from "./modules/conversations/conversations.module";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      load: [configuration],
+      validate: validateEnv,
+    }),
+    LoggerModule.forRoot({
+      pinoHttp: {
+        transport:
+          process.env.NODE_ENV !== "production"
+            ? {
+                target: "pino-pretty",
+                options: {
+                  singleLine: true,
+                  colorize: true,
+                  translateTime: "SYS:HH:MM:ss.l",
+                },
+              }
+            : undefined,
+        level: process.env.LOG_LEVEL ?? "info",
+        autoLogging: { ignore: (req) => req.url === "/v1/health" },
+        customProps: () => ({ context: "HTTP" }),
+        serializers: {
+          req: (req) => ({
+            method: req.method,
+            url: req.url,
+          }),
+          res: (res) => ({ statusCode: res.statusCode }),
+        },
+        redact: {
+          paths: [
+            "req.headers.authorization",
+            "req.headers.cookie",
+            'res.headers["set-cookie"]',
+            "*.password",
+            "*.passwordHash",
+          ],
+          remove: true,
+        },
+        genReqId: (req, res) => {
+          const id =
+            (req.headers["x-request-id"] as string | undefined) ??
+            crypto.randomUUID();
+          res.setHeader("x-request-id", id);
+          return id;
+        },
+      },
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    PrismaModule,
+    AuthModule,
+    HealthModule,
+    UsersModule,
+    CompaniesModule,
+    WidgetsModule,
+    OpenAIModule,
+    ChatModule,
+    ConversationsModule,
+  ],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: SessionGuard },
+  ],
+})
+export class AppModule {}
