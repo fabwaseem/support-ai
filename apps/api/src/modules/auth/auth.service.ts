@@ -1,5 +1,5 @@
-import { Injectable, Logger } from "@nestjs/common";
-import { PrismaService } from "../../prisma/prisma.service";
+import { Injectable, Logger } from '@nestjs/common';
+import { PrismaService } from '../../prisma/prisma.service';
 
 export type AuthenticatedUser = {
   id: string;
@@ -14,7 +14,9 @@ export class AuthService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async getUserFromSessionToken(token: string): Promise<AuthenticatedUser | null> {
+  async getUserFromSessionToken(
+    token: string,
+  ): Promise<AuthenticatedUser | null> {
     if (!token) return null;
 
     const session = await this.prisma.session.findUnique({

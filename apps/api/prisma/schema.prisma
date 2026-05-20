@@ -94,6 +94,11 @@ enum MessageRole {
   system
 }
 
+enum AttachmentKind {
+  image
+  document
+}
+
 // ──────────────── Business models ────────────────
 
 model Company {
@@ -172,8 +177,25 @@ model Message {
   model          String?
   createdAt      DateTime    @default(now())
 
-  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  conversation Conversation        @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  attachments  MessageAttachment[]
 
   @@index([conversationId])
   @@map("messages")
+}
+
+model MessageAttachment {
+  id         String         @id @default(cuid())
+  messageId  String
+  kind       AttachmentKind
+  mimeType   String
+  fileName   String
+  fileSize   Int
+  storageKey String         @unique
+  createdAt  DateTime       @default(now())
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("message_attachments")
 }

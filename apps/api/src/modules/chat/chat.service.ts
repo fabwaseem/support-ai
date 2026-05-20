@@ -1,11 +1,414 @@
-import { Injectable } from "@nestjs/common";
-import { PrismaService } from "../../prisma/prisma.service";
-import { OpenAIService } from "../openai/openai.service";
+import { createHash } from 'node:crypto';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AIModel as PrismaAIModel,
+  AttachmentKind as PrismaAttachmentKind,
+  MessageRole as PrismaMessageRole,
+  WidgetPosition as PrismaWidgetPosition,
+} from '../../../generated/client/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { DocumentExtractorService } from '../storage/document-extractor.service';
+import { classifyMime } from '../storage/file-policy';
+import { StorageService } from '../storage/storage.service';
+import { OpenAIService } from '../openai/openai.service';
+import type { ChatMessage } from '../openai/types';
+import type { AttachmentRefDto } from './dto/attachment-ref.dto';
+import type { ChatMessageDto } from './dto/chat-message.dto';
+import type { PresignUploadDto } from './dto/presign-upload.dto';
+
+type ResolvedWidget = {
+  id: string;
+  publicKey: string;
+  isActive: boolean;
+  systemPrompt: string;
+  model: PrismaAIModel;
+  temperature: number;
+  maxTokens: number;
+  allowedOrigins: string[];
+  company: { name: string };
+};
 
 @Injectable()
 export class ChatService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly openai: OpenAIService,
+    private readonly storage: StorageService,
+    private readonly documents: DocumentExtractorService,
   ) {}
+
+  async getWidgetConfig(publicKey: string) {
+    const widget = await this.prisma.widget.findUnique({
+      where: { publicKey },
+      select: {
+        publicKey: true,
+        isActive: true,
+        brandColor: true,
+        position: true,
+        welcomeMessage: true,
+        placeholder: true,
+        botName: true,
+        botAvatarUrl: true,
+        company: { select: { name: true } },
+      },
+    });
+    if (!widget || !widget.isActive) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found or inactive',
+      });
+    }
+    return {
+      publicKey: widget.publicKey,
+      brandColor: widget.brandColor,
+      position: this.fromPrismaPosition(widget.position),
+      welcomeMessage: widget.welcomeMessage,
+      placeholder: widget.placeholder,
+      botName: widget.botName,
+      botAvatarUrl: widget.botAvatarUrl,
+      companyName: widget.company.name,
+    };
+  }
+
+  async presignUpload(
+    dto: PresignUploadDto,
+    origin: string | null,
+  ): Promise<{
+    uploadUrl: string;
+    storageKey: string;
+    kind: 'image' | 'document';
+    mimeType: string;
+    fileName: string;
+    fileSize: number;
+    expiresIn: number;
+  }> {
+    const widget = await this.loadActiveWidget(dto.widgetPublicKey);
+    this.assertOrigin(widget, origin);
+    const result = await this.storage.createPresignedUpload({
+      widgetId: widget.id,
+      sessionId: dto.sessionId,
+      fileName: dto.fileName,
+      mimeType: dto.mimeType,
+      fileSize: dto.fileSize,
+    });
+    return result;
+  }
+
+  async sendMessage(
+    dto: ChatMessageDto,
+    origin: string | null,
+    userAgent: string | null,
+  ) {
+    const text = dto.message?.trim() ?? '';
+    const attachments = dto.attachments ?? [];
+    if (!text && attachments.length === 0) {
+      throw new BadRequestException({
+        code: 'EMPTY_MESSAGE',
+        message: 'Message or at least one attachment is required',
+      });
+    }
+
+    const widget = await this.loadActiveWidget(dto.widgetPublicKey);
+    this.assertOrigin(widget, origin);
+
+    for (const file of attachments) {
+      this.storage.assertKeyScope(file.storageKey, widget.id, dto.sessionId);
+      await this.storage.assertObjectExists(file.storageKey);
+    }
+
+    const conversation = await this.prisma.conversation.upsert({
+      where: {
+        widgetId_sessionId: {
+          widgetId: widget.id,
+          sessionId: dto.sessionId,
+        },
+      },
+      create: {
+        widgetId: widget.id,
+        sessionId: dto.sessionId,
+        origin,
+        userAgent,
+      },
+      update: { updatedAt: new Date() },
+    });
+
+    const userContent = await this.buildUserContentForAi(text, attachments);
+
+    const userMessage = await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        role: PrismaMessageRole.user,
+        content: userContent,
+        attachments: {
+          create: await Promise.all(
+            attachments.map(async (file) => ({
+              kind: this.toPrismaKind(classifyMime(file.mimeType)!),
+              mimeType: file.mimeType,
+              fileName: file.fileName,
+              fileSize: file.fileSize,
+              storageKey: file.storageKey,
+            })),
+          ),
+        },
+      },
+      include: { attachments: true },
+    });
+
+    const history = await this.prisma.message.findMany({
+      where: { conversationId: conversation.id },
+      orderBy: { createdAt: 'asc' },
+      take: 40,
+      include: { attachments: true },
+    });
+
+    const systemPrompt = widget.systemPrompt.replace(
+      /{{COMPANY_NAME}}/g,
+      widget.company.name,
+    );
+
+    const messages: ChatMessage[] = [
+      { role: 'system', content: systemPrompt },
+      ...(await Promise.all(
+        history.map((m) => this.toOpenAIMessage(m)),
+      )),
+    ];
+
+    const result = await this.openai.chat({
+      model: this.fromPrismaModel(widget.model),
+      messages,
+      temperature: widget.temperature,
+      maxTokens: widget.maxTokens,
+      userId: this.hashSession(dto.sessionId),
+    });
+
+    const saved = await this.prisma.message.create({
+      data: {
+        conversationId: conversation.id,
+        role: PrismaMessageRole.assistant,
+        content: result.content,
+        tokensIn: result.usage.promptTokens,
+        tokensOut: result.usage.completionTokens,
+        model: result.model,
+      },
+    });
+
+    return {
+      conversationId: conversation.id,
+      messageId: saved.id,
+      role: 'assistant' as const,
+      content: result.content,
+      createdAt: saved.createdAt,
+      userMessage: {
+        id: userMessage.id,
+        role: 'user' as const,
+        content: userMessage.content,
+        createdAt: userMessage.createdAt,
+        attachments: await this.mapAttachments(userMessage.attachments),
+      },
+    };
+  }
+
+  async getSession(publicKey: string, sessionId: string) {
+    const widget = await this.prisma.widget.findUnique({
+      where: { publicKey },
+      select: { id: true, isActive: true },
+    });
+    if (!widget || !widget.isActive) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    const conversation = await this.prisma.conversation.findUnique({
+      where: {
+        widgetId_sessionId: { widgetId: widget.id, sessionId },
+      },
+      include: {
+        messages: {
+          orderBy: { createdAt: 'asc' },
+          include: { attachments: true },
+        },
+      },
+    });
+
+    return {
+      sessionId,
+      messages: conversation
+        ? await Promise.all(
+            conversation.messages.map(async (message) => ({
+              id: message.id,
+              role: this.fromPrismaRole(message.role),
+              content: message.content,
+              createdAt: message.createdAt,
+              attachments: await this.mapAttachments(message.attachments),
+            })),
+          )
+        : [],
+    };
+  }
+
+  private async loadActiveWidget(publicKey: string): Promise<ResolvedWidget> {
+    const widget = await this.prisma.widget.findUnique({
+      where: { publicKey },
+      include: { company: { select: { name: true } } },
+    });
+    if (!widget || !widget.isActive) {
+      throw new ForbiddenException({
+        code: 'WIDGET_INACTIVE',
+        message: 'Widget not found or inactive',
+      });
+    }
+    return widget;
+  }
+
+  private assertOrigin(widget: ResolvedWidget, origin: string | null): void {
+    if (widget.allowedOrigins.length === 0) return;
+    const host = origin ? this.hostFrom(origin) : null;
+    if (!host || !widget.allowedOrigins.includes(host)) {
+      throw new ForbiddenException({
+        code: 'ORIGIN_NOT_ALLOWED',
+        message: 'Origin not allowed for this widget',
+      });
+    }
+  }
+
+  private async buildUserContentForAi(
+    text: string,
+    attachments: AttachmentRefDto[],
+  ): Promise<string> {
+    let content =
+      text ||
+      (attachments.length > 0
+        ? `[User shared ${attachments.length} file(s): ${attachments.map((a) => a.fileName).join(', ')}]`
+        : '');
+
+    for (const file of attachments) {
+      const kind = classifyMime(file.mimeType);
+      if (kind !== 'document') continue;
+
+      const extracted = await this.documents.extractFromStorage(
+        file.storageKey,
+        file.mimeType,
+        file.fileName,
+      );
+      content += `\n\n---\nFile: ${file.fileName}\n---\n${extracted}`;
+    }
+
+    return content.trim();
+  }
+
+  private async toOpenAIMessage(message: {
+    role: PrismaMessageRole;
+    content: string;
+    attachments: {
+      kind: PrismaAttachmentKind;
+      mimeType: string;
+      fileName: string;
+      storageKey: string;
+    }[];
+  }): Promise<ChatMessage> {
+    const role = this.fromPrismaRole(message.role);
+    if (role === 'assistant' || role === 'system') {
+      return { role, content: message.content };
+    }
+
+    let textContent = message.content;
+    const documentAttachments = message.attachments.filter(
+      (a) => a.kind === PrismaAttachmentKind.document,
+    );
+    for (const doc of documentAttachments) {
+      const marker = `---\nFile: ${doc.fileName}\n---`;
+      if (textContent.includes(marker)) continue;
+      const extracted = await this.documents.extractFromStorage(
+        doc.storageKey,
+        doc.mimeType,
+        doc.fileName,
+      );
+      textContent += `\n\n${marker}\n${extracted}`;
+    }
+
+    const imageAttachments = message.attachments.filter(
+      (a) => a.kind === PrismaAttachmentKind.image,
+    );
+
+    if (imageAttachments.length === 0) {
+      return { role: 'user', content: textContent };
+    }
+
+    const parts: Array<
+      | { type: 'text'; text: string }
+      | { type: 'image_url'; image_url: { url: string } }
+    > = [{ type: 'text', text: textContent }];
+
+    for (const img of imageAttachments) {
+      const url = await this.storage.getReadUrl(img.storageKey);
+      parts.push({ type: 'image_url', image_url: { url } });
+    }
+
+    return { role: 'user', content: parts };
+  }
+
+  private async mapAttachments(
+    attachments: {
+      id: string;
+      kind: PrismaAttachmentKind;
+      mimeType: string;
+      fileName: string;
+      fileSize: number;
+      storageKey: string;
+    }[],
+  ) {
+    return Promise.all(
+      attachments.map(async (a) => ({
+        id: a.id,
+        kind: a.kind === PrismaAttachmentKind.image ? 'image' : 'document',
+        mimeType: a.mimeType,
+        fileName: a.fileName,
+        fileSize: a.fileSize,
+        url: await this.storage.getReadUrl(a.storageKey),
+      })),
+    );
+  }
+
+  private toPrismaKind(kind: 'image' | 'document'): PrismaAttachmentKind {
+    return kind === 'image'
+      ? PrismaAttachmentKind.image
+      : PrismaAttachmentKind.document;
+  }
+
+  private fromPrismaPosition(p: PrismaWidgetPosition) {
+    return p === PrismaWidgetPosition.bottom_left
+      ? 'bottom-left'
+      : 'bottom-right';
+  }
+
+  private fromPrismaModel(m: PrismaAIModel) {
+    if (m === PrismaAIModel.gpt_4o) return 'gpt-4o';
+    if (m === PrismaAIModel.gpt_3_5_turbo) return 'gpt-3.5-turbo';
+    return 'gpt-4o-mini';
+  }
+
+  private fromPrismaRole(role: PrismaMessageRole): 'user' | 'assistant' | 'system' {
+    if (role === PrismaMessageRole.assistant) return 'assistant';
+    if (role === PrismaMessageRole.system) return 'system';
+    return 'user';
+  }
+
+  private hostFrom(url: string): string | null {
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return null;
+    }
+  }
+
+  private hashSession(sessionId: string) {
+    return createHash('sha256').update(sessionId).digest('hex').slice(0, 32);
+  }
 }

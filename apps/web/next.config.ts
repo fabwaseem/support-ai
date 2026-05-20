@@ -9,7 +9,13 @@ const nextConfig: NextConfig = {
       {
         source: "/widget.js",
         headers: [
-          { key: "Cache-Control", value: "public, max-age=300, s-maxage=300" },
+          {
+            key: "Cache-Control",
+            value:
+              process.env.NODE_ENV === "production"
+                ? "public, max-age=60, s-maxage=300"
+                : "no-store",
+          },
           { key: "Access-Control-Allow-Origin", value: "*" },
         ],
       },

@@ -3,11 +3,11 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
-} from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../generated/client/client";
-import type { AppConfig } from "../config/configuration";
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaClient } from '../../generated/client/client';
+import type { AppConfig } from '../config/configuration';
 
 @Injectable()
 export class PrismaService
@@ -17,7 +17,7 @@ export class PrismaService
   private readonly logger = new Logger(PrismaService.name);
 
   constructor(config: ConfigService<AppConfig, true>) {
-    const url = config.get("db", { infer: true }).url;
+    const url = config.get('db', { infer: true }).url;
     const adapter = new PrismaPg({
       connectionString: url,
       max: 10,
@@ -29,7 +29,7 @@ export class PrismaService
 
   async onModuleInit() {
     await this.$connect();
-    this.logger.log("Prisma connected (driver adapter: pg)");
+    this.logger.log('Prisma connected (driver adapter: pg)');
   }
 
   async onModuleDestroy() {

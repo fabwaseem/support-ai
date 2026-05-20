@@ -1,0 +1,17 @@
+{
+  "name": "@support-ai/widget",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsx build.ts",
+    "dev": "tsx build.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.0",
+    "esbuild": "^0.28.0",
+    "tsx": "^4.22.2",
+    "typescript": "^6.0.3"
+  }
+}

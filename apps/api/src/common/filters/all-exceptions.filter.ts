@@ -5,9 +5,9 @@ import {
   HttpException,
   HttpStatus,
   Logger,
-} from "@nestjs/common";
-import type { Request, Response } from "express";
-import { Prisma } from "../../../generated/client/client";
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { Prisma } from '../../../generated/client/client';
 
 type ErrorBody = {
   statusCode: number;
@@ -21,11 +21,11 @@ type ErrorBody = {
 
 type RequestWithId = Request & { id?: string };
 
-type BaseFields = Pick<ErrorBody, "requestId" | "timestamp" | "path">;
+type BaseFields = Pick<ErrorBody, 'requestId' | 'timestamp' | 'path'>;
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
-  private readonly logger = new Logger("AllExceptionsFilter");
+  private readonly logger = new Logger('AllExceptionsFilter');
 
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
@@ -59,23 +59,24 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const status = exception.getStatus();
       const response = exception.getResponse();
 
-      if (typeof response === "object" && response !== null) {
+      if (typeof response === 'object' && response !== null) {
         const r = response as Record<string, unknown>;
-        const messageVal = r["message"];
-        const codeVal = r["code"];
-        const detailsVal = r["details"];
+        const messageVal = r['message'];
+        const codeVal = r['code'];
+        const detailsVal = r['details'];
         return {
           ...base,
           statusCode: status,
           code:
-            (typeof codeVal === "string" ? codeVal : undefined) ??
+            (typeof codeVal === 'string' ? codeVal : undefined) ??
             this.codeFromStatus(status),
           message: Array.isArray(messageVal)
-            ? messageVal.join(", ")
-            : typeof messageVal === "string"
+            ? messageVal.join(', ')
+            : typeof messageVal === 'string'
               ? messageVal
               : exception.message,
-          details: detailsVal ?? (Array.isArray(messageVal) ? messageVal : undefined),
+          details:
+            detailsVal ?? (Array.isArray(messageVal) ? messageVal : undefined),
         };
       }
       return {
@@ -93,8 +94,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return {
       ...base,
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-      code: "INTERNAL_ERROR",
-      message: "Something went wrong",
+      code: 'INTERNAL_ERROR',
+      message: 'Something went wrong',
     };
   }
 
@@ -103,34 +104,34 @@ export class AllExceptionsFilter implements ExceptionFilter {
     base: BaseFields,
   ): ErrorBody {
     switch (e.code) {
-      case "P2002":
+      case 'P2002':
         return {
           ...base,
           statusCode: 409,
-          code: "UNIQUE_CONSTRAINT",
-          message: "A record with these values already exists.",
-          details: { target: e.meta?.["target"] },
+          code: 'UNIQUE_CONSTRAINT',
+          message: 'A record with these values already exists.',
+          details: { target: e.meta?.['target'] },
         };
-      case "P2025":
+      case 'P2025':
         return {
           ...base,
           statusCode: 404,
-          code: "RESOURCE_NOT_FOUND",
-          message: "Resource not found.",
+          code: 'RESOURCE_NOT_FOUND',
+          message: 'Resource not found.',
         };
-      case "P2003":
+      case 'P2003':
         return {
           ...base,
           statusCode: 400,
-          code: "FOREIGN_KEY_VIOLATION",
-          message: "Related resource is missing.",
+          code: 'FOREIGN_KEY_VIOLATION',
+          message: 'Related resource is missing.',
         };
       default:
         return {
           ...base,
           statusCode: 500,
-          code: "DATABASE_ERROR",
-          message: "Database operation failed.",
+          code: 'DATABASE_ERROR',
+          message: 'Database operation failed.',
           details: { prismaCode: e.code },
         };
     }
@@ -139,21 +140,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private codeFromStatus(status: number): string {
     switch (status) {
       case 400:
-        return "BAD_REQUEST";
+        return 'BAD_REQUEST';
       case 401:
-        return "UNAUTHORIZED";
+        return 'UNAUTHORIZED';
       case 403:
-        return "FORBIDDEN";
+        return 'FORBIDDEN';
       case 404:
-        return "RESOURCE_NOT_FOUND";
+        return 'RESOURCE_NOT_FOUND';
       case 409:
-        return "CONFLICT";
+        return 'CONFLICT';
       case 422:
-        return "UNPROCESSABLE_ENTITY";
+        return 'UNPROCESSABLE_ENTITY';
       case 429:
-        return "RATE_LIMIT_EXCEEDED";
+        return 'RATE_LIMIT_EXCEEDED';
       default:
-        return status >= 500 ? "INTERNAL_ERROR" : "ERROR";
+        return status >= 500 ? 'INTERNAL_ERROR' : 'ERROR';
     }
   }
 }
