@@ -1033,10 +1033,15 @@
   gap: 6px;
 }
 
-.dash-field label {
+.dash-field label,
+.dash-field-label-block {
   font-size: 13px;
   font-weight: 600;
   color: var(--dash-text);
+}
+
+.dash-field-label-block {
+  display: block;
 }
 
 .dash-field input {
@@ -1080,6 +1085,136 @@
   border: 3px solid var(--dash-border);
   border-top-color: var(--dash-primary);
   animation: dash-spin 0.7s linear infinite;
+}
+
+/* Logo uploader */
+.dash-logo-uploader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dash-logo-input-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.dash-logo-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 120px;
+  padding: 20px 16px;
+  border: 1px dashed var(--dash-border);
+  border-radius: 12px;
+  background: var(--dash-bg);
+  color: var(--dash-muted);
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.dash-logo-dropzone:hover:not(:disabled) {
+  border-color: var(--dash-primary);
+  background: var(--dash-primary-soft);
+  color: var(--dash-primary);
+}
+
+.dash-logo-dropzone:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dash-logo-dropzone-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dash-text);
+}
+
+.dash-logo-dropzone-hint {
+  font-size: 12px;
+  color: var(--dash-muted);
+}
+
+.dash-logo-preview-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dash-logo-preview {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  border: 1px solid var(--dash-border);
+  background: var(--dash-bg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.dash-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.dash-logo-preview-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dash-logo-btn-secondary,
+.dash-logo-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.dash-logo-btn-secondary {
+  border: 1px solid var(--dash-border);
+  background: var(--dash-surface);
+  color: var(--dash-text);
+}
+
+.dash-logo-btn-secondary:hover:not(:disabled) {
+  background: var(--dash-primary-soft);
+  border-color: var(--dash-primary);
+  color: var(--dash-primary);
+}
+
+.dash-logo-btn-ghost {
+  border: none;
+  background: transparent;
+  color: var(--dash-muted);
+}
+
+.dash-logo-btn-ghost:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.1);
+  color: #ef4444;
+}
+
+.dash-logo-btn-secondary:disabled,
+.dash-logo-btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .dash-grid-stats {

@@ -7,7 +7,10 @@ import { Prisma } from '../../../generated/client/client';
 import { normalizeWebsiteUrl } from '../../common/utils/normalize-url';
 import { slugify } from '../../common/utils/slugify';
 import { PrismaService } from '../../prisma/prisma.service';
+import { StorageService } from '../storage/storage.service';
+import type { ConfirmCompanyLogoDto } from './dto/confirm-company-logo.dto';
 import type { CreateCompanyDto } from './dto/create-company.dto';
+import type { PresignCompanyLogoDto } from './dto/presign-company-logo.dto';
 import type { UpdateCompanyDto } from './dto/update-company.dto';
 
 const publicSelect = {
@@ -23,7 +26,59 @@ const publicSelect = {
 
 @Injectable()
 export class CompaniesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
+
+  private async resolveLogoCompanyId(
+    ownerId: string,
+    dto: { companyId?: string; pending?: boolean },
+  ): Promise<string | null> {
+    if (dto.pending) return null;
+    if (dto.companyId) {
+      await this.assertOwned(ownerId, dto.companyId);
+      return dto.companyId;
+    }
+    const current = await this.prisma.company.findFirst({
+      where: { ownerId, isSelected: true },
+      select: { id: true },
+    });
+    return current?.id ?? null;
+  }
+
+  async presignLogo(ownerId: string, dto: PresignCompanyLogoDto) {
+    const companyId = await this.resolveLogoCompanyId(ownerId, dto);
+
+    return this.storage.createPresignedLogoUpload({
+      ownerId,
+      companyId,
+      fileName: dto.fileName,
+      mimeType: dto.mimeType,
+      fileSize: dto.fileSize,
+    });
+  }
+
+  async confirmLogo(ownerId: string, dto: ConfirmCompanyLogoDto) {
+    const companyId = await this.resolveLogoCompanyId(ownerId, dto);
+
+    this.storage.assertCompanyLogoKeyScope(
+      dto.storageKey,
+      ownerId,
+      companyId,
+    );
+    await this.storage.assertObjectExists(dto.storageKey);
+    const logoUrl = await this.storage.getReadUrl(dto.storageKey);
+
+    if (companyId) {
+      await this.prisma.company.update({
+        where: { id: companyId },
+        data: { logoUrl },
+      });
+    }
+
+    return { logoUrl, storageKey: dto.storageKey };
+  }
 
   async list(ownerId: string) {
     let companies = await this.prisma.company.findMany({

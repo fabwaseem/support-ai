@@ -16,6 +16,8 @@ import { nanoid } from 'nanoid';
 import type { AppConfig } from '../../config/configuration';
 import {
   classifyMime,
+  LOGO_MAX_BYTES,
+  LOGO_MIMES,
   maxBytesForKind,
   sanitizeFileName,
   type FileKind,
@@ -110,6 +112,105 @@ export class StorageService {
   buildKnowledgeStorageKey(widgetId: string, fileName: string): string {
     const safeName = sanitizeFileName(fileName);
     return `knowledge/widgets/${widgetId}/${nanoid(12)}-${safeName}`;
+  }
+
+  validateLogoUpload(fileName: string, mimeType: string, fileSize: number): void {
+    const normalized = mimeType.toLowerCase().trim();
+    if (!LOGO_MIMES.has(normalized)) {
+      throw new BadRequestException({
+        code: 'FILE_TYPE_NOT_ALLOWED',
+        message: 'Logo must be a JPEG, PNG, or WebP image',
+      });
+    }
+    if (fileSize <= 0 || fileSize > LOGO_MAX_BYTES) {
+      throw new BadRequestException({
+        code: 'FILE_TOO_LARGE',
+        message: `Logo exceeds maximum size (${LOGO_MAX_BYTES / (1024 * 1024)} MB)`,
+      });
+    }
+    if (!fileName.trim()) {
+      throw new BadRequestException({
+        code: 'INVALID_FILE_NAME',
+        message: 'File name is required',
+      });
+    }
+  }
+
+  buildCompanyLogoStorageKey(
+    ownerId: string,
+    companyId: string | null,
+    fileName: string,
+  ): string {
+    const safeName = sanitizeFileName(fileName);
+    if (companyId) {
+      return `uploads/companies/${companyId}/logos/${nanoid(12)}-${safeName}`;
+    }
+    return `uploads/companies/owners/${ownerId}/pending/${nanoid(12)}-${safeName}`;
+  }
+
+  assertCompanyLogoKeyScope(
+    storageKey: string,
+    ownerId: string,
+    companyId: string | null,
+  ): void {
+    if (companyId) {
+      const prefix = `uploads/companies/${companyId}/logos/`;
+      if (!storageKey.startsWith(prefix)) {
+        throw new BadRequestException({
+          code: 'INVALID_STORAGE_KEY',
+          message: 'Logo file does not belong to this company',
+        });
+      }
+      return;
+    }
+    const prefix = `uploads/companies/owners/${ownerId}/pending/`;
+    if (!storageKey.startsWith(prefix)) {
+      throw new BadRequestException({
+        code: 'INVALID_STORAGE_KEY',
+        message: 'Logo file does not belong to this account',
+      });
+    }
+  }
+
+  async createPresignedLogoUpload(input: {
+    ownerId: string;
+    companyId: string | null;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+  }): Promise<PresignResult> {
+    this.assertEnabled();
+    this.validateLogoUpload(
+      input.fileName,
+      input.mimeType,
+      input.fileSize,
+    );
+    const storageKey = this.buildCompanyLogoStorageKey(
+      input.ownerId,
+      input.companyId,
+      input.fileName,
+    );
+
+    const command = new PutObjectCommand({
+      Bucket: this.bucket!,
+      Key: storageKey,
+      ContentType: input.mimeType,
+      ContentLength: input.fileSize,
+    });
+
+    const uploadUrl = await getSignedUrl(this.client!, command, {
+      expiresIn: this.uploadExpiresSec,
+    });
+
+    return {
+      uploadUrl,
+      storageKey,
+      kind: 'image',
+      mimeType: input.mimeType.toLowerCase().trim(),
+      fileName: sanitizeFileName(input.fileName),
+      fileSize: input.fileSize,
+      expiresIn: this.uploadExpiresSec,
+    };
   }
 
   assertKnowledgeKeyScope(storageKey: string, widgetId: string): void {

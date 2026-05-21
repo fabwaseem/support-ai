@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import {
   companyFormSchema,
   toCompanyInput,
@@ -9,15 +9,20 @@ import {
   type CompanyInput,
 } from "@/lib/schemas/company";
 import { Loader2 } from "@/lib/icons";
+import { LogoUploader } from "./logo-uploader";
 
 export function CompanyForm({
   defaultValues,
   submitLabel,
   onSubmit,
+  logoCompanyId,
+  logoPending,
 }: {
   defaultValues?: Partial<CompanyInput>;
   submitLabel: string;
   onSubmit: (values: CompanyInput) => Promise<void> | void;
+  logoCompanyId?: string;
+  logoPending?: boolean;
 }) {
   const form = useForm<CompanyFormValues>({
     resolver: zodResolver(companyFormSchema),
@@ -31,6 +36,7 @@ export function CompanyForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors, isSubmitting },
   } = form;
 
@@ -67,18 +73,21 @@ export function CompanyForm({
         ) : null}
       </div>
       <div className="dash-field">
-        <label htmlFor="company-logo">Logo URL</label>
-        <input
-          id="company-logo"
-          type="text"
-          inputMode="url"
-          placeholder="acme.com/logo.png"
-          {...register("logoUrl")}
+        <span className="dash-field-label-block">Company logo</span>
+        <Controller
+          control={control}
+          name="logoUrl"
+          render={({ field }) => (
+            <LogoUploader
+              value={field.value}
+              onChange={field.onChange}
+              companyId={logoCompanyId}
+              pending={logoPending}
+              disabled={isSubmitting}
+            />
+          )}
         />
-        <span className="dash-field-hint">Optional — paste a hosted image URL.</span>
-        {errors.logoUrl ? (
-          <span className="dash-field-error">{errors.logoUrl.message}</span>
-        ) : null}
+        <span className="dash-field-hint">Optional — JPEG, PNG, or WebP up to 2 MB.</span>
       </div>
       <button type="submit" className="dash-btn-primary" disabled={isSubmitting}>
         {isSubmitting ? <Loader2 size={16} className="dash-spin" /> : null}

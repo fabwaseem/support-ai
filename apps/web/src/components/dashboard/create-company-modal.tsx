@@ -63,6 +63,7 @@ export function CreateCompanyModal({
         <CompanyForm
           submitLabel={submitting ? "Creating…" : "Create company"}
           onSubmit={handleCreate}
+          logoPending
         />
       </div>
     </div>,

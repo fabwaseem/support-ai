@@ -15,13 +15,6 @@ export const companyFormSchema = z
         message: "Enter a valid URL (e.g. acme.com)",
       });
     }
-    if (values.logoUrl.trim() && !isFlexibleUrl(values.logoUrl)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["logoUrl"],
-        message: "Enter a valid URL (e.g. acme.com/logo.png)",
-      });
-    }
   });
 
 export type CompanyFormValues = z.infer<typeof companyFormSchema>;
@@ -38,6 +31,6 @@ export function toCompanyInput(values: CompanyFormValues): CompanyInput {
   return {
     name: values.name,
     websiteUrl: website ? normalizeUrl(website) : undefined,
-    logoUrl: logo ? normalizeUrl(logo) : undefined,
+    logoUrl: logo || undefined,
   };
 }

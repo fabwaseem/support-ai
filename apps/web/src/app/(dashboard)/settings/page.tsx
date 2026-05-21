@@ -95,6 +95,7 @@ export default function CompanySettingsPage() {
               }}
               submitLabel="Save changes"
               onSubmit={handleUpdate}
+              logoCompanyId={company.id}
             />
           </>
         )}

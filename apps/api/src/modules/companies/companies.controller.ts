@@ -11,7 +11,9 @@ import { ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.service';
 import { CompaniesService } from './companies.service';
+import { ConfirmCompanyLogoDto } from './dto/confirm-company-logo.dto';
 import { CreateCompanyDto } from './dto/create-company.dto';
+import { PresignCompanyLogoDto } from './dto/presign-company-logo.dto';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 
 @ApiTags('companies')
@@ -27,6 +29,22 @@ export class CompaniesController {
   @Get('current')
   findCurrent(@CurrentUser() user: AuthenticatedUser) {
     return this.companies.findCurrent(user.id);
+  }
+
+  @Post('logo/presign')
+  presignLogo(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: PresignCompanyLogoDto,
+  ) {
+    return this.companies.presignLogo(user.id, dto);
+  }
+
+  @Post('logo/confirm')
+  confirmLogo(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ConfirmCompanyLogoDto,
+  ) {
+    return this.companies.confirmLogo(user.id, dto);
   }
 
   @Post()

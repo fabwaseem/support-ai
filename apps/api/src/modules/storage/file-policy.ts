@@ -17,6 +17,15 @@ const DOCUMENT_MIMES = new Set([
 const IMAGE_MAX = 5 * 1024 * 1024;
 const DOCUMENT_MAX = 15 * 1024 * 1024;
 
+/** Company logos — images only, smaller limit */
+export const LOGO_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
+
+export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
+
 export function classifyMime(mimeType: string): FileKind | null {
   const normalized = mimeType.toLowerCase().trim();
   if (IMAGE_MIMES.has(normalized)) return 'image';
