@@ -9,6 +9,13 @@ export type WidgetConfig = {
   companyName: string;
 };
 
+export type ConversationSummary = {
+  id: string;
+  updatedAt: string;
+  preview: string;
+  lastMessageAt: string;
+};
+
 export type MessageAttachment = {
   id: string;
   kind: "image" | "document";
@@ -47,3 +54,5 @@ export type ApiError = {
   code?: string;
   message?: string;
 };
+
+export type Screen = "home" | "messages" | "chat";

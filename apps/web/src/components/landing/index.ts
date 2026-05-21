@@ -1,0 +1,13 @@
+export { FadeIn } from "./fade-in";
+export { Navbar } from "./navbar";
+export { HeroSection } from "./hero-section";
+export { SolutionSection } from "./solution-section";
+export { HowItWorksSection } from "./how-it-works-section";
+export { UseCasesSection } from "./use-cases-section";
+export { TestimonialsSection } from "./testimonials-section";
+export { ResultsMetricsSection } from "./results-metrics-section";
+export { PricingSection } from "./pricing-section";
+export { FAQSection } from "./faq-section";
+export { FinalCTASection } from "./final-cta-section";
+export { Footer } from "./footer";
+export { VendaleLanding } from "./vendale-landing";

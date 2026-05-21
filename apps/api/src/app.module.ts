@@ -1,16 +1,17 @@
 import * as crypto from 'node:crypto';
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { LoggerModule } from 'nestjs-pino';
 
-import { configuration } from './config/configuration';
+import { configuration, type AppConfig } from './config/configuration';
 import { validateEnv } from './config/env.validation';
 import { SessionGuard } from './common/guards/session.guard';
 import { PrismaModule } from './prisma/prisma.module';
-import { HealthModule } from './health/health.module';
+import { AuthModule as BetterAuthModule } from '@thallesp/nestjs-better-auth';
+import { createAuth } from './auth';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { CompaniesModule } from './modules/companies/companies.module';
@@ -20,11 +21,13 @@ import { ChatModule } from './modules/chat/chat.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { StorageModule } from './modules/storage/storage.module';
+import { HealthModule } from './modules/health/health.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      envFilePath: ['.env', '../.env'],
       load: [configuration],
       validate: validateEnv,
     }),
@@ -73,6 +76,18 @@ import { StorageModule } from './modules/storage/storage.module';
       },
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 100 }]),
+    BetterAuthModule.forRootAsync({
+      imports: [ConfigModule],
+      disableGlobalAuthGuard: true,
+      useFactory: (config: ConfigService<AppConfig, true>) => ({
+        auth: createAuth(config),
+        bodyParser: {
+          json: { limit: '2mb' },
+          urlencoded: { limit: '2mb', extended: true },
+        },
+      }),
+      inject: [ConfigService],
+    }),
     PrismaModule,
     StorageModule,
     AuthModule,

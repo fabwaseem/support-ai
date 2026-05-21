@@ -32,7 +32,7 @@ export function MobileSidebar() {
         <SheetHeader className="border-b px-4 py-4">
           <SheetTitle className="flex items-center gap-2 text-base">
             <Bot className="size-5" />
-            Support AI
+            Vendale
           </SheetTitle>
         </SheetHeader>
         <nav

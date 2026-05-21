@@ -9,7 +9,7 @@ export default function DashboardOverviewPage() {
     <>
       <PageHeader
         title="Overview"
-        description="A quick look at your Support AI account."
+        description="A quick look at your Vendale account."
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

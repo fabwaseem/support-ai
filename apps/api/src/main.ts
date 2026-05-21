@@ -1,3 +1,5 @@
+import 'dotenv/config';
+
 import { ValidationPipe } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { NestFactory } from '@nestjs/core';
@@ -12,6 +14,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    bodyParser: false,
   });
 
   app.useLogger(app.get(Logger));
@@ -76,7 +79,7 @@ async function bootstrap() {
 
   if (!isProd) {
     const config = new DocumentBuilder()
-      .setTitle('Support AI API')
+      .setTitle('Vendale API')
       .setVersion('1.0')
       .addCookieAuth('better-auth.session_token')
       .build();

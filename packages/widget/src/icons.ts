@@ -1,9 +1,59 @@
-export const ICON_CHAT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+import arrowLeftSvg from "@phosphor-icons/core/assets/regular/arrow-left.svg";
+import arrowsInSvg from "@phosphor-icons/core/assets/regular/arrows-in.svg";
+import arrowsOutSvg from "@phosphor-icons/core/assets/regular/arrows-out.svg";
+import arrowUpSvg from "@phosphor-icons/core/assets/regular/arrow-up.svg";
+import downloadSimpleSvg from "@phosphor-icons/core/assets/regular/download-simple.svg";
+import chatCircleSvg from "@phosphor-icons/core/assets/regular/chat-circle.svg";
+import chatsSvg from "@phosphor-icons/core/assets/regular/chats.svg";
+import dotsThreeSvg from "@phosphor-icons/core/assets/regular/dots-three.svg";
+import houseSvg from "@phosphor-icons/core/assets/regular/house.svg";
+import paperclipSvg from "@phosphor-icons/core/assets/regular/paperclip.svg";
+import paperPlaneTiltSvg from "@phosphor-icons/core/assets/regular/paper-plane-tilt.svg";
+import robotSvg from "@phosphor-icons/core/assets/regular/robot.svg";
+import smileySvg from "@phosphor-icons/core/assets/regular/smiley.svg";
+import xSvg from "@phosphor-icons/core/assets/regular/x.svg";
 
-export const ICON_CLOSE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+const ICON_SVGS: Record<string, string> = {
+  x: xSvg,
+  home: houseSvg,
+  messages: chatsSvg,
+  chat: chatCircleSvg,
+  back: arrowLeftSvg,
+  send: paperPlaneTiltSvg,
+  "arrow-up": arrowUpSvg,
+  attach: paperclipSvg,
+  smile: smileySvg,
+  more: dotsThreeSvg,
+  bot: robotSvg,
+  "arrows-out": arrowsOutSvg,
+  "arrows-in": arrowsInSvg,
+  download: downloadSimpleSvg,
+};
 
-export const ICON_SEND = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>`;
+const parser = new DOMParser();
 
-export const ICON_ATTACH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>`;
+export function icon(name: string, size = 20): SVGElement {
+  const raw = ICON_SVGS[name];
+  if (!raw) {
+    return document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  }
+  const doc = parser.parseFromString(raw, "image/svg+xml");
+  const svg = doc.documentElement;
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("class", "phosphor");
+  svg.setAttribute("aria-hidden", "true");
+  return document.importNode(svg, true) as unknown as SVGElement;
+}
 
-export const ICON_BOT = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4M8 16h.01M16 16h.01"/></svg>`;
+export function fillIcon(el: Element, name: string, size?: number): void {
+  const px = size ?? (Number(el.getAttribute("data-size")) || 20);
+  el.replaceChildren(icon(name, px));
+}
+
+export function applyIcons(root: ParentNode): void {
+  root.querySelectorAll("[data-icon]").forEach((slot) => {
+    const name = slot.getAttribute("data-icon");
+    if (name) fillIcon(slot, name);
+  });
+}

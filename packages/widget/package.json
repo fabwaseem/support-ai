@@ -13,5 +13,8 @@
     "esbuild": "^0.28.0",
     "tsx": "^4.22.2",
     "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "@phosphor-icons/core": "^2.1.1"
   }
 }

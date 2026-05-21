@@ -52,6 +52,7 @@ await esbuild.build({
   sourcemap: false,
   target: ["es2020"],
   outfile: distFile,
+  loader: { ".svg": "text" },
   define: {
     __SUPPORT_AI_API_URL__: JSON.stringify(apiUrl),
   },

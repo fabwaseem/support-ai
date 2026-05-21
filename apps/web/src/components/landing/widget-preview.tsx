@@ -13,12 +13,12 @@ export function MarketingWidgetPreview() {
             <Bot className="size-4" />
           </div>
           <div className="bg-muted text-foreground max-w-[80%] rounded-2xl rounded-bl-md px-4 py-2 text-sm">
-            Hi 👋 How can I help you today?
+            Hi 👋 Looking for something specific? I can help you buy or get support.
           </div>
         </div>
         <div className="flex justify-end">
           <div className="bg-primary text-primary-foreground max-w-[80%] rounded-2xl rounded-br-md px-4 py-2 text-sm">
-            What are your shipping options?
+            Do you have this in size M, and when does it ship?
           </div>
         </div>
         <div className="flex items-end gap-2">
@@ -26,8 +26,8 @@ export function MarketingWidgetPreview() {
             <Bot className="size-4" />
           </div>
           <div className="bg-muted text-foreground max-w-[80%] rounded-2xl rounded-bl-md px-4 py-2 text-sm">
-            We offer standard (3–5 days) and express (1–2 days) shipping
-            worldwide. Free over $50!
+            Size M is in stock. Standard shipping is 3–5 business days; express
+            is 1–2. Free shipping over $50—want me to add it to your cart?
           </div>
         </div>
       </div>

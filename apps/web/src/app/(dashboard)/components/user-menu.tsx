@@ -10,13 +10,20 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { signOut, useSession } from "@/lib/auth-client";
+import { signOut } from "@/lib/auth-client";
 import { LogOut, UserIcon } from "@/lib/icons";
+
+export type UserMenuUser = {
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+};
 
 function initialsOf(name: string | undefined | null) {
   if (!name) return "·";
@@ -24,10 +31,8 @@ function initialsOf(name: string | undefined | null) {
   return parts.map((p) => p[0]?.toUpperCase() ?? "").join("") || "·";
 }
 
-export function UserMenu() {
+export function UserMenu({ user }: { user: UserMenuUser }) {
   const router = useRouter();
-  const { data: session, isPending } = useSession();
-  const user = session?.user ?? null;
 
   async function handleSignOut() {
     await signOut();
@@ -45,29 +50,29 @@ export function UserMenu() {
             className="size-9 rounded-full p-0"
           >
             <Avatar className="size-9">
-              {user?.image ? (
+              {user.image ? (
                 <AvatarImage src={user.image} alt={user.name ?? "user"} />
               ) : null}
-              <AvatarFallback>
-                {isPending ? "·" : initialsOf(user?.name)}
-              </AvatarFallback>
+              <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
             </Avatar>
           </Button>
         }
       />
       <DropdownMenuContent align="end" className="min-w-[220px]">
-        <DropdownMenuLabel>
-          <div className="flex flex-col">
-            <span className="text-foreground truncate text-sm font-medium">
-              {user?.name ?? "Loading…"}
-            </span>
-            {user?.email ? (
-              <span className="text-muted-foreground truncate text-xs">
-                {user.email}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            <div className="flex flex-col">
+              <span className="text-foreground truncate text-sm font-medium">
+                {user.name ?? "Account"}
               </span>
-            ) : null}
-          </div>
-        </DropdownMenuLabel>
+              {user.email ? (
+                <span className="text-muted-foreground truncate text-xs">
+                  {user.email}
+                </span>
+              ) : null}
+            </div>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled>
           <UserIcon className="size-4" />

@@ -3,6 +3,7 @@ import type {
   ApiError,
   AttachmentRef,
   ChatMessage,
+  ConversationSummary,
   PresignUploadResult,
   WidgetConfig,
 } from "./types";
@@ -39,25 +40,56 @@ export async function fetchConfig(publicKey: string): Promise<WidgetConfig> {
   return (await res.json()) as WidgetConfig;
 }
 
-export async function fetchSession(
+export async function listConversations(
   publicKey: string,
-  sessionId: string,
-): Promise<{ messages: ChatMessage[] }> {
-  try {
-    const res = await fetch(
-      `${apiBase()}/v1/chat/session/${encodeURIComponent(publicKey)}/${encodeURIComponent(sessionId)}`,
-      NO_CACHE,
-    );
-    if (!res.ok) return { messages: [] };
-    return (await res.json()) as { messages: ChatMessage[] };
-  } catch {
-    return { messages: [] };
-  }
+  visitorId: string,
+): Promise<ConversationSummary[]> {
+  const res = await fetch(
+    `${apiBase()}/v1/chat/visitor/${encodeURIComponent(publicKey)}/${encodeURIComponent(visitorId)}/conversations`,
+    NO_CACHE,
+  );
+  if (!res.ok) throw new Error(await parseError(res));
+  const data = (await res.json()) as { conversations: ConversationSummary[] };
+  return data.conversations ?? [];
+}
+
+export async function createConversation(
+  publicKey: string,
+  visitorId: string,
+): Promise<string> {
+  const res = await fetch(`${apiBase()}/v1/chat/conversations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "omit",
+    body: JSON.stringify({
+      widgetPublicKey: publicKey,
+      sessionId: visitorId,
+    }),
+  });
+  if (!res.ok) throw new Error(await parseError(res));
+  const data = (await res.json()) as { conversationId: string };
+  return data.conversationId;
+}
+
+export async function fetchConversation(
+  publicKey: string,
+  visitorId: string,
+  conversationId: string,
+): Promise<ChatMessage[]> {
+  const url = new URL(
+    `${apiBase()}/v1/chat/conversation/${encodeURIComponent(publicKey)}/${encodeURIComponent(conversationId)}`,
+  );
+  url.searchParams.set("sessionId", visitorId);
+  const res = await fetch(url.toString(), NO_CACHE);
+  if (!res.ok) throw new Error(await parseError(res));
+  const data = (await res.json()) as { messages: ChatMessage[] };
+  return data.messages ?? [];
 }
 
 export async function presignUpload(
   publicKey: string,
-  sessionId: string,
+  visitorId: string,
+  conversationId: string,
   file: File,
 ): Promise<PresignUploadResult> {
   const res = await fetch(`${apiBase()}/v1/chat/upload/presign`, {
@@ -66,7 +98,8 @@ export async function presignUpload(
     credentials: "omit",
     body: JSON.stringify({
       widgetPublicKey: publicKey,
-      sessionId,
+      sessionId: visitorId,
+      conversationId,
       fileName: file.name,
       mimeType: file.type || "application/octet-stream",
       fileSize: file.size,
@@ -93,10 +126,16 @@ export async function uploadToStorage(
 
 export async function uploadAttachment(
   publicKey: string,
-  sessionId: string,
+  visitorId: string,
+  conversationId: string,
   file: File,
 ): Promise<AttachmentRef> {
-  const presign = await presignUpload(publicKey, sessionId, file);
+  const presign = await presignUpload(
+    publicKey,
+    visitorId,
+    conversationId,
+    file,
+  );
   await uploadToStorage(presign.uploadUrl, file, presign.mimeType);
   return {
     storageKey: presign.storageKey,
@@ -106,9 +145,41 @@ export async function uploadAttachment(
   };
 }
 
+export async function downloadTranscript(
+  publicKey: string,
+  visitorId: string,
+  conversationId: string,
+): Promise<void> {
+  const url = new URL(
+    `${apiBase()}/v1/chat/conversation/${encodeURIComponent(publicKey)}/${encodeURIComponent(conversationId)}/transcript`,
+  );
+  url.searchParams.set("sessionId", visitorId);
+  const res = await fetch(url.toString(), NO_CACHE);
+  if (!res.ok) throw new Error(await parseError(res));
+
+  const blob = await res.blob();
+  let filename = "conversation.txt";
+  const disposition = res.headers.get("Content-Disposition");
+  if (disposition) {
+    const match = /filename="?([^";\n]+)"?/i.exec(disposition);
+    if (match?.[1]) filename = match[1].trim();
+  }
+
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(objectUrl);
+}
+
 export async function postMessage(
   publicKey: string,
-  sessionId: string,
+  visitorId: string,
+  conversationId: string,
   payload: { message?: string; attachments?: AttachmentRef[] },
 ): Promise<ChatMessage> {
   const res = await fetch(`${apiBase()}/v1/chat/message`, {
@@ -117,7 +188,8 @@ export async function postMessage(
     credentials: "omit",
     body: JSON.stringify({
       widgetPublicKey: publicKey,
-      sessionId,
+      sessionId: visitorId,
+      conversationId,
       message: payload.message,
       attachments: payload.attachments,
       pageUrl:

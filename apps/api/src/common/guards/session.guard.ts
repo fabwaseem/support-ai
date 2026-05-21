@@ -37,6 +37,8 @@ export class SessionGuard implements CanActivate {
     if (isPublic) return true;
 
     const req = context.switchToHttp().getRequest<RequestWithUser>();
+    const path = req.path || req.url.split('?')[0] || '';
+    if (path.startsWith('/api/auth')) return true;
     const token = this.extractToken(req);
     if (!token) {
       throw new UnauthorizedException({

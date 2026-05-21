@@ -6,7 +6,7 @@ export function AppSidebar() {
     <aside className="bg-sidebar text-sidebar-foreground hidden w-60 shrink-0 border-r lg:flex lg:flex-col">
       <div className="text-sidebar-foreground flex h-16 items-center gap-2 border-b px-4 font-semibold">
         <Bot className="size-5" />
-        Support AI
+        Vendale
       </div>
       <nav className="flex-1 space-y-1 p-3">
         <NavLink

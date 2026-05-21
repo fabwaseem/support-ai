@@ -1,6 +1,59 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Base UI / shadcn state variants (required for accordion panel animations) */
+@theme inline {
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(
+        --radix-accordion-content-height,
+        var(--accordion-panel-height, auto)
+      );
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(
+        --radix-accordion-content-height,
+        var(--accordion-panel-height, auto)
+      );
+    }
+    to {
+      height: 0;
+    }
+  }
+}
+
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-starting-style {
+  &:where([data-starting-style]) {
+    @slot;
+  }
+}
+
+@custom-variant data-ending-style {
+  &:where([data-ending-style]) {
+    @slot;
+  }
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ─────────────────────────────────────────────────────────
@@ -227,10 +280,14 @@
 
   /* Shadow (subtle, layered) */
   --shadow-xs: 0 1px 2px 0 oklch(0 0 0 / 0.04);
-  --shadow-sm: 0 1px 3px 0 oklch(0 0 0 / 0.06), 0 1px 2px -1px oklch(0 0 0 / 0.06);
-  --shadow-md: 0 4px 6px -1px oklch(0 0 0 / 0.08), 0 2px 4px -2px oklch(0 0 0 / 0.06);
-  --shadow-lg: 0 10px 15px -3px oklch(0 0 0 / 0.08), 0 4px 6px -4px oklch(0 0 0 / 0.06);
-  --shadow-xl: 0 20px 25px -5px oklch(0 0 0 / 0.1), 0 8px 10px -6px oklch(0 0 0 / 0.06);
+  --shadow-sm:
+    0 1px 3px 0 oklch(0 0 0 / 0.06), 0 1px 2px -1px oklch(0 0 0 / 0.06);
+  --shadow-md:
+    0 4px 6px -1px oklch(0 0 0 / 0.08), 0 2px 4px -2px oklch(0 0 0 / 0.06);
+  --shadow-lg:
+    0 10px 15px -3px oklch(0 0 0 / 0.08), 0 4px 6px -4px oklch(0 0 0 / 0.06);
+  --shadow-xl:
+    0 20px 25px -5px oklch(0 0 0 / 0.1), 0 8px 10px -6px oklch(0 0 0 / 0.06);
 }
 
 /* ─────────────────────────────────────────────────────────
@@ -252,6 +309,42 @@
   }
   ::selection {
     @apply bg-primary/15 text-foreground;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────
+   Marketing landing (Luminary-style layout, Vendale theme)
+   ───────────────────────────────────────────────────────── */
+:root {
+  --landing-hero: oklch(0.12 0.02 292);
+  --landing-hero-end: oklch(0.18 0.06 293);
+  --landing-surface: var(--neutral-50);
+  --landing-muted: var(--neutral-100);
+  --landing-card-dark: oklch(0.28 0.1 293);
+}
+
+@theme inline {
+  --color-landing-hero: var(--landing-hero);
+  --color-landing-hero-end: var(--landing-hero-end);
+  --color-landing-surface: var(--landing-surface);
+  --color-landing-muted: var(--landing-muted);
+  --color-landing-card-dark: var(--landing-card-dark);
+}
+
+@layer utilities {
+  .hero-grid {
+    background-image:
+      linear-gradient(oklch(1 0 0 / 4%) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(1 0 0 / 4%) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .landing-section-light {
+    color-scheme: light;
+  }
+
+  .shadow-primary-glow {
+    box-shadow: 0 8px 40px oklch(from var(--primary) l c h / 35%);
   }
 }
 

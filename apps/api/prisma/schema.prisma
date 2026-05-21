@@ -179,7 +179,7 @@ model Conversation {
   widget   Widget    @relation(fields: [widgetId], references: [id], onDelete: Cascade)
   messages Message[]
 
-  @@unique([widgetId, sessionId])
+  @@index([widgetId, sessionId, updatedAt])
   @@index([widgetId])
   @@map("conversations")
 }

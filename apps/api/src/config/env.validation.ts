@@ -10,6 +10,11 @@ const schema = z.object({
 
   DATABASE_URL: z.string().min(1),
 
+  BETTER_AUTH_SECRET: z.string().min(32),
+  BETTER_AUTH_URL: z.string().url().optional(),
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+
   OPENAI_API_KEY: z.string().startsWith('sk-'),
   OPENAI_DEFAULT_MODEL: z.string().default('gpt-4o-mini'),
 

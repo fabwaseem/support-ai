@@ -1,14 +1,23 @@
 import {
+  createConversation,
+  downloadTranscript,
   fetchConfig,
-  fetchSession,
+  fetchConversation,
+  listConversations,
   postMessage,
   uploadAttachment,
 } from "./api";
-import { ICON_ATTACH, ICON_BOT, ICON_CHAT, ICON_CLOSE, ICON_SEND } from "./icons";
+import { applyIcons, fillIcon, icon } from "./icons";
 import { renderInline } from "./markdown";
-import { getOpenState, getSessionId, setOpenState } from "./state";
+import { formatRelativeTime, getOpenState, getVisitorId, setOpenState } from "./state";
 import { buildStyles } from "./styles";
-import type { ChatMessage, MessageAttachment, WidgetConfig } from "./types";
+import type {
+  ChatMessage,
+  ConversationSummary,
+  MessageAttachment,
+  Screen,
+  WidgetConfig,
+} from "./types";
 
 const HOST_ID = "support-ai-widget-host";
 const MAX_FILES = 3;
@@ -19,19 +28,34 @@ type Refs = {
   root: HTMLDivElement;
   bubble: HTMLButtonElement;
   panel: HTMLDivElement;
-  headerTitle: HTMLSpanElement;
-  headerSubtitle: HTMLDivElement;
-  headerAvatar: HTMLDivElement;
-  closeBtn: HTMLButtonElement;
-  messages: HTMLDivElement;
+  shell: HTMLDivElement;
+  styleEl: HTMLStyleElement;
+  convList: HTMLDivElement;
+  chatMessages: HTMLDivElement;
   errorWrap: HTMLDivElement;
   errorText: HTMLSpanElement;
   pending: HTMLDivElement;
   fileInput: HTMLInputElement;
-  attachBtn: HTMLButtonElement;
   input: HTMLTextAreaElement;
-  send: HTMLButtonElement;
+  sendBtn: HTMLButtonElement;
+  attachBtn: HTMLButtonElement;
   badge: HTMLSpanElement;
+  tabHome: HTMLButtonElement;
+  tabMessages: HTMLButtonElement;
+  homeName: HTMLSpanElement;
+  homeLogo: HTMLDivElement;
+  chatTitle: HTMLHeadingElement;
+  chatSubtitle: HTMLParagraphElement;
+  chatAvatar: HTMLDivElement;
+  statusPill: HTMLDivElement;
+  promoText: HTMLParagraphElement;
+  menuWrap: HTMLDivElement;
+  menuToggle: HTMLButtonElement;
+  headerMenu: HTMLDivElement;
+  menuExpand: HTMLButtonElement;
+  menuExpandIcon: HTMLSpanElement;
+  menuExpandLabel: HTMLSpanElement;
+  menuDownload: HTMLButtonElement;
 };
 
 type PendingFile = { id: string; file: File };
@@ -45,31 +69,115 @@ export function mount(publicKey: string): void {
   document.body.appendChild(host);
   const shadow = host.attachShadow({ mode: "open" });
 
+  const fontLink = document.createElement("link");
+  fontLink.rel = "stylesheet";
+  fontLink.href =
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap";
+  shadow.appendChild(fontLink);
+
   const styleEl = document.createElement("style");
   shadow.appendChild(styleEl);
 
-  const refs = buildSkeleton(shadow);
+  const refs = buildShell(shadow);
+  applyIcons(shadow);
   styleEl.textContent = buildStyles("#0066FF");
 
-  const sessionId = getSessionId(publicKey);
+  const visitorId = getVisitorId(publicKey);
 
   let config: WidgetConfig | null = null;
+  let screen: Screen = "home";
+  let conversations: ConversationSummary[] = [];
+  let activeConversationId: string | null = null;
+  let chatBackScreen: Screen = "home";
   let sending = false;
-  let lastErrorRetry: (() => void) | null = null;
-  let isAtBottom = true;
   let unread = 0;
+  let isAtBottom = true;
+  let lastErrorRetry: (() => void) | null = null;
+  let headerMenuOpen = false;
+  let expandPreference = false;
   const pendingFiles: PendingFile[] = [];
+
+  function closeHeaderMenu(): void {
+    headerMenuOpen = false;
+    refs.headerMenu.dataset.open = "false";
+    refs.menuToggle.dataset.menuOpen = "false";
+    refs.menuToggle.setAttribute("aria-expanded", "false");
+  }
+
+  function toggleHeaderMenu(event: Event): void {
+    event.stopPropagation();
+    headerMenuOpen = !headerMenuOpen;
+    refs.headerMenu.dataset.open = headerMenuOpen ? "true" : "false";
+    refs.menuToggle.dataset.menuOpen = headerMenuOpen ? "true" : "false";
+    refs.menuToggle.setAttribute("aria-expanded", String(headerMenuOpen));
+  }
+
+  function syncExpandedVisual(): void {
+    const active =
+      expandPreference &&
+      screen === "chat" &&
+      refs.root.dataset.open === "true";
+    refs.panel.dataset.expanded = active ? "true" : "false";
+  }
+
+  function setExpandPreference(expanded: boolean): void {
+    expandPreference = expanded;
+    refs.menuExpandLabel.textContent = expanded
+      ? "Collapse window"
+      : "Expand window";
+    const iconName = expanded ? "arrows-in" : "arrows-out";
+    refs.menuExpandIcon.setAttribute("data-icon", iconName);
+    fillIcon(refs.menuExpandIcon, iconName, 18);
+    syncExpandedVisual();
+  }
+
+  function updateMenuDownloadState(): void {
+    refs.menuDownload.disabled = !activeConversationId;
+  }
+
+  async function handleDownloadTranscript(): Promise<void> {
+    closeHeaderMenu();
+    if (!activeConversationId) {
+      showError("Start a conversation before downloading a transcript.");
+      return;
+    }
+    clearError();
+    try {
+      await downloadTranscript(publicKey, visitorId, activeConversationId);
+    } catch (err) {
+      showError(
+        friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"),
+      );
+    }
+  }
+
+  function setScreen(next: Screen): void {
+    if (next !== "chat") closeHeaderMenu();
+    screen = next;
+    refs.shell.dataset.screen = next;
+    refs.tabHome.dataset.active = next === "home" ? "true" : "false";
+    refs.tabMessages.dataset.active = next === "messages" ? "true" : "false";
+    if (next === "messages") void refreshConversations();
+    syncExpandedVisual();
+    if (next === "chat") {
+      requestAnimationFrame(() => {
+        refs.input.focus();
+        scrollChat(true);
+      });
+    }
+  }
 
   function setOpen(open: boolean): void {
     refs.root.dataset.open = open ? "true" : "false";
     setOpenState(publicKey, open);
+    if (!open) {
+      closeHeaderMenu();
+    }
+    syncExpandedVisual();
     if (open) {
       unread = 0;
       updateBadge();
-      requestAnimationFrame(() => {
-        refs.input.focus();
-        scrollToBottom();
-      });
+      if (!activeConversationId) setScreen("home");
     }
   }
 
@@ -78,33 +186,28 @@ export function mount(publicKey: string): void {
   }
 
   function updateBadge(): void {
-    if (unread > 0) {
-      refs.root.dataset.unread = "true";
-      refs.badge.textContent = unread > 9 ? "9+" : String(unread);
-    } else {
-      refs.root.dataset.unread = "false";
-      refs.badge.textContent = "";
-    }
+    refs.root.dataset.unread = unread > 0 ? "true" : "false";
+    refs.badge.textContent = unread > 9 ? "9+" : String(unread);
   }
 
   function showError(message: string, retry?: () => void): void {
     refs.errorText.textContent = message;
-    refs.errorWrap.style.display = "flex";
+    refs.errorWrap.dataset.visible = "true";
     lastErrorRetry = retry ?? null;
-    refs.errorWrap.querySelector("button")!.style.display = retry
-      ? "inline-flex"
-      : "none";
+    const retryBtn = refs.errorWrap.querySelector(
+      "[data-retry]",
+    ) as HTMLButtonElement;
+    retryBtn.style.display = retry ? "inline" : "none";
   }
 
   function clearError(): void {
-    refs.errorWrap.style.display = "none";
-    refs.errorText.textContent = "";
+    refs.errorWrap.dataset.visible = "false";
     lastErrorRetry = null;
   }
 
-  function scrollToBottom(force = false): void {
+  function scrollChat(force = false): void {
     if (force || isAtBottom) {
-      refs.messages.scrollTop = refs.messages.scrollHeight;
+      refs.chatMessages.scrollTop = refs.chatMessages.scrollHeight;
     }
   }
 
@@ -112,14 +215,164 @@ export function mount(publicKey: string): void {
     const canSend =
       !sending &&
       (refs.input.value.trim().length > 0 || pendingFiles.length > 0);
-    refs.send.disabled = !canSend;
+    refs.sendBtn.disabled = !canSend;
     refs.attachBtn.disabled = sending || pendingFiles.length >= MAX_FILES;
+  }
+
+  function applyConfig(cfg: WidgetConfig): void {
+    config = cfg;
+    styleEl.textContent = buildStyles(cfg.brandColor);
+    refs.root.dataset.position = cfg.position;
+    refs.homeName.textContent = cfg.botName || cfg.companyName;
+    refs.chatTitle.textContent = cfg.botName || "Support";
+    refs.chatSubtitle.textContent = `The team can also help`;
+    setAvatar(refs.homeLogo, cfg);
+    setAvatar(refs.chatAvatar, cfg);
+    refs.input.placeholder = cfg.placeholder || "Message…";
+    refs.promoText.textContent = `Get answers from ${cfg.companyName} using your docs and catalog.`;
+  }
+
+  function setAvatar(el: HTMLDivElement, cfg: WidgetConfig): void {
+    el.replaceChildren();
+    if (cfg.botAvatarUrl) {
+      const img = document.createElement("img");
+      img.src = cfg.botAvatarUrl;
+      img.alt = "";
+      el.appendChild(img);
+    } else {
+      el.appendChild(icon("bot", 22));
+    }
+  }
+
+  async function refreshConversations(): Promise<void> {
+    if (!config) return;
+    try {
+      conversations = await listConversations(publicKey, visitorId);
+      renderConversationList();
+    } catch {
+      conversations = [];
+      renderConversationList();
+    }
+  }
+
+  function renderConversationList(): void {
+    refs.convList.innerHTML = "";
+    if (conversations.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "conv-empty";
+      empty.textContent = "No messages yet. Start a conversation below.";
+      refs.convList.appendChild(empty);
+      return;
+    }
+    for (const conv of conversations) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "conv-item";
+      btn.innerHTML = `
+        <div class="conv-av"></div>
+        <div class="conv-meta">
+          <div class="conv-top">
+            <span class="conv-name"></span>
+            <span class="conv-time"></span>
+          </div>
+          <div class="conv-preview"></div>
+        </div>
+      `;
+      const av = btn.querySelector(".conv-av") as HTMLDivElement;
+      if (config) setAvatar(av, config);
+      (btn.querySelector(".conv-name") as HTMLSpanElement).textContent =
+        config?.botName ?? "Support";
+      (btn.querySelector(".conv-time") as HTMLSpanElement).textContent =
+        formatRelativeTime(conv.lastMessageAt);
+      (btn.querySelector(".conv-preview") as HTMLDivElement).textContent =
+        conv.preview;
+      btn.addEventListener("click", () => void openConversation(conv.id, "messages"));
+      refs.convList.appendChild(btn);
+    }
+  }
+
+  function showDraftChat(from: Screen): void {
+    if (!config) return;
+    activeConversationId = null;
+    chatBackScreen = from;
+    clearError();
+    refs.chatMessages.replaceChildren();
+    refs.statusPill.style.display = "none";
+
+    if (config.welcomeMessage) {
+      const hint = document.createElement("div");
+      hint.className = "chat-hint";
+      hint.textContent = "Ask us anything, or share your feedback.";
+      refs.chatMessages.appendChild(hint);
+      renderMessage({
+        id: "welcome",
+        role: "assistant",
+        content: config.welcomeMessage,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    setScreen("chat");
+    updateMenuDownloadState();
+    scrollChat(true);
+  }
+
+  async function openConversation(
+    conversationId: string,
+    back: Screen,
+  ): Promise<void> {
+    if (!config) return;
+    activeConversationId = conversationId;
+    chatBackScreen = back;
+    refs.chatMessages.replaceChildren();
+    refs.statusPill.style.display = "none";
+    clearError();
+
+    try {
+      const messages = await fetchConversation(
+        publicKey,
+        visitorId,
+        conversationId,
+      );
+      if (messages.length === 0 && config.welcomeMessage) {
+        const hint = document.createElement("div");
+        hint.className = "chat-hint";
+        hint.textContent = "Ask us anything, or share your feedback.";
+        refs.chatMessages.appendChild(hint);
+        renderMessage({
+          id: "welcome",
+          role: "assistant",
+          content: config.welcomeMessage,
+          createdAt: new Date().toISOString(),
+        });
+      } else {
+        for (const m of messages) renderMessage(m);
+      }
+    } catch (err) {
+      showError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"));
+    }
+
+    setScreen("chat");
+    updateMenuDownloadState();
+    scrollChat(true);
+  }
+
+  async function ensureConversation(): Promise<string | null> {
+    if (activeConversationId) return activeConversationId;
+    try {
+      const id = await createConversation(publicKey, visitorId);
+      activeConversationId = id;
+      updateMenuDownloadState();
+      return id;
+    } catch (err) {
+      showError(friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"));
+      return null;
+    }
   }
 
   function renderPending(): void {
     refs.pending.innerHTML = "";
-    refs.pending.dataset.visible =
-      pendingFiles.length > 0 ? "true" : "false";
+    refs.pending.dataset.visible = pendingFiles.length > 0 ? "true" : "false";
     for (const item of pendingFiles) {
       const chip = document.createElement("span");
       chip.className = "pending-chip";
@@ -127,7 +380,6 @@ export function mount(publicKey: string): void {
       label.textContent = item.file.name;
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.setAttribute("aria-label", "Remove file");
       remove.textContent = "×";
       remove.addEventListener("click", () => {
         const idx = pendingFiles.findIndex((p) => p.id === item.id);
@@ -135,8 +387,7 @@ export function mount(publicKey: string): void {
         renderPending();
         updateSendState();
       });
-      chip.appendChild(label);
-      chip.appendChild(remove);
+      chip.append(label, remove);
       refs.pending.appendChild(chip);
     }
     updateSendState();
@@ -145,7 +396,6 @@ export function mount(publicKey: string): void {
   function renderAttachments(
     container: HTMLElement,
     attachments: MessageAttachment[],
-    isUser: boolean,
   ): void {
     if (attachments.length === 0) return;
     const wrap = document.createElement("div");
@@ -179,14 +429,7 @@ export function mount(publicKey: string): void {
     if (message.role !== "user") {
       const av = document.createElement("div");
       av.className = "av";
-      if (config?.botAvatarUrl) {
-        const img = document.createElement("img");
-        img.src = config.botAvatarUrl;
-        img.alt = "";
-        av.appendChild(img);
-      } else {
-        av.innerHTML = ICON_BOT;
-      }
+      if (config) setAvatar(av, config);
       row.appendChild(av);
     }
 
@@ -196,11 +439,10 @@ export function mount(publicKey: string): void {
       msg.innerHTML = renderInline(message.content);
     }
     if (message.attachments?.length) {
-      renderAttachments(msg, message.attachments, message.role === "user");
+      renderAttachments(msg, message.attachments);
     }
     row.appendChild(msg);
-
-    refs.messages.appendChild(row);
+    refs.chatMessages.appendChild(row);
 
     if (
       message.role === "assistant" &&
@@ -211,7 +453,7 @@ export function mount(publicKey: string): void {
       updateBadge();
     }
 
-    scrollToBottom();
+    scrollChat();
   }
 
   function showTyping(): HTMLDivElement {
@@ -220,20 +462,22 @@ export function mount(publicKey: string): void {
     row.dataset.typing = "true";
     const av = document.createElement("div");
     av.className = "av";
-    av.innerHTML = ICON_BOT;
+    if (config) setAvatar(av, config);
     const t = document.createElement("div");
     t.className = "typing";
     t.innerHTML = `<span></span><span></span><span></span>`;
-    row.appendChild(av);
-    row.appendChild(t);
-    refs.messages.appendChild(row);
-    scrollToBottom();
+    row.append(av, t);
+    refs.chatMessages.appendChild(row);
+    scrollChat();
     return row;
   }
 
-  function setSending(value: boolean): void {
-    sending = value;
-    updateSendState();
+  function showWaitingStatus(): void {
+    refs.statusPill.style.display = "flex";
+    if (!refs.chatMessages.contains(refs.statusPill)) {
+      refs.chatMessages.appendChild(refs.statusPill);
+    }
+    scrollChat(true);
   }
 
   async function send(): Promise<void> {
@@ -243,6 +487,9 @@ export function mount(publicKey: string): void {
     if (!text && files.length === 0) return;
     clearError();
 
+    const convId = await ensureConversation();
+    if (!convId) return;
+
     const savedText = text;
     const savedFiles = files.map((f) => f.file);
 
@@ -250,56 +497,46 @@ export function mount(publicKey: string): void {
     pendingFiles.length = 0;
     renderPending();
     autoResize();
-    setSending(true);
+    sending = true;
+    updateSendState();
 
-    const optimistic: ChatMessage = {
+    renderMessage({
       id: `local-${Date.now().toString(36)}`,
       role: "user",
       content: text || `[Sending ${savedFiles.length} file(s)…]`,
       createdAt: new Date().toISOString(),
-      attachments: savedFiles.map((f, i) => ({
-        id: `local-a-${i.toString()}`,
-        kind: f.type.startsWith("image/") ? "image" : "document",
-        mimeType: f.type,
-        fileName: f.name,
-        fileSize: f.size,
-        url: f.type.startsWith("image/") ? URL.createObjectURL(f) : "#",
-      })),
-    };
-    renderMessage(optimistic);
+    });
 
     const typingRow = showTyping();
 
     try {
       const uploaded = await Promise.all(
         savedFiles.map((file) =>
-          uploadAttachment(config!.publicKey, sessionId, file),
+          uploadAttachment(publicKey, visitorId, convId, file),
         ),
       );
-
-      const reply = await postMessage(config.publicKey, sessionId, {
+      const reply = await postMessage(publicKey, visitorId, convId, {
         message: savedText || undefined,
         attachments: uploaded,
       });
-
       typingRow.remove();
       renderMessage(reply);
+      showWaitingStatus();
+      void refreshConversations();
     } catch (err) {
       typingRow.remove();
       const code = err instanceof Error ? err.message : "REQUEST_FAILED";
       showError(friendlyError(code), () => {
         refs.input.value = savedText;
         for (const file of savedFiles) {
-          pendingFiles.push({
-            id: `retry-${Date.now().toString(36)}`,
-            file,
-          });
+          pendingFiles.push({ id: `r-${Date.now()}`, file });
         }
         renderPending();
         void send();
       });
     } finally {
-      setSending(false);
+      sending = false;
+      updateSendState();
       refs.input.focus();
     }
   }
@@ -313,19 +550,16 @@ export function mount(publicKey: string): void {
       case "WIDGET_INACTIVE":
       case "WIDGET_NOT_FOUND":
         return "The widget is unavailable right now.";
+      case "CONVERSATION_NOT_FOUND":
+        return "This conversation could not be found.";
       case "STORAGE_NOT_CONFIGURED":
-        return "File uploads are not enabled on the server yet.";
+        return "File uploads are not enabled yet.";
       case "FILE_TOO_LARGE":
         return "That file is too large.";
       case "FILE_TYPE_NOT_ALLOWED":
         return "That file type is not supported.";
       case "UPLOAD_FAILED":
-        return "Could not upload the file. Check storage configuration.";
-      case "FILE_NOT_UPLOADED":
-        return "Upload did not complete. Please try again.";
-      case "OPENAI_UNAVAILABLE":
-      case "OPENAI_TIMEOUT":
-        return "Assistant is taking a moment. Try again.";
+        return "Could not upload the file.";
       default:
         return "Something went wrong. Please try again.";
     }
@@ -337,31 +571,53 @@ export function mount(publicKey: string): void {
   }
 
   refs.bubble.addEventListener("click", () => toggle());
-  refs.closeBtn.addEventListener("click", () => setOpen(false));
-
+  refs.panel.querySelectorAll("[data-close]").forEach((el) => {
+    el.addEventListener("click", () => setOpen(false));
+  });
+  refs.panel
+    .querySelector("[data-new-chat]")
+    ?.addEventListener("click", () => showDraftChat("home"));
+  refs.panel
+    .querySelector("[data-new-chat-home]")
+    ?.addEventListener("click", () => showDraftChat("home"));
+  refs.panel
+    .querySelector("[data-new-chat-list]")
+    ?.addEventListener("click", () => showDraftChat("messages"));
+  refs.panel.querySelector("[data-back]")?.addEventListener("click", () => {
+    activeConversationId = null;
+    updateMenuDownloadState();
+    setScreen(chatBackScreen);
+  });
+  refs.menuToggle.addEventListener("click", toggleHeaderMenu);
+  refs.menuExpand.addEventListener("click", () => {
+    closeHeaderMenu();
+    setExpandPreference(!expandPreference);
+  });
+  refs.menuDownload.addEventListener("click", () => void handleDownloadTranscript());
+  shadow.addEventListener("click", (event) => {
+    if (!refs.menuWrap.contains(event.target as Node)) closeHeaderMenu();
+  });
+  refs.tabHome.addEventListener("click", () => setScreen("home"));
+  refs.tabMessages.addEventListener("click", () => setScreen("messages"));
   refs.attachBtn.addEventListener("click", () => refs.fileInput.click());
-
   refs.fileInput.addEventListener("change", () => {
     const list = refs.fileInput.files;
     if (!list) return;
     for (const file of Array.from(list)) {
       if (pendingFiles.length >= MAX_FILES) break;
-      pendingFiles.push({ id: `p-${Date.now().toString(36)}`, file });
+      pendingFiles.push({ id: `p-${Date.now()}`, file });
     }
     refs.fileInput.value = "";
     renderPending();
   });
-
-  refs.messages.addEventListener("scroll", () => {
-    const { scrollTop, scrollHeight, clientHeight } = refs.messages;
-    isAtBottom = scrollHeight - (scrollTop + clientHeight) < 32;
+  refs.chatMessages.addEventListener("scroll", () => {
+    const { scrollTop, scrollHeight, clientHeight } = refs.chatMessages;
+    isAtBottom = scrollHeight - (scrollTop + clientHeight) < 40;
   });
-
   refs.input.addEventListener("input", () => {
     autoResize();
     updateSendState();
   });
-
   refs.input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -369,95 +625,146 @@ export function mount(publicKey: string): void {
     }
     if (event.key === "Escape") setOpen(false);
   });
-
-  refs.send.addEventListener("click", () => void send());
-
-  refs.errorWrap.querySelector("button")!.addEventListener("click", () => {
+  refs.sendBtn.addEventListener("click", () => void send());
+  refs.errorWrap.querySelector("[data-retry]")!.addEventListener("click", () => {
     if (lastErrorRetry) lastErrorRetry();
     clearError();
   });
-
-  void (async (): Promise<void> => {
+  void (async () => {
     try {
       const cfg = await fetchConfig(publicKey);
-      config = cfg;
-      styleEl.textContent = buildStyles(cfg.brandColor);
-      refs.root.dataset.position = cfg.position;
-      refs.headerTitle.textContent = cfg.botName || "Support";
-      refs.headerSubtitle.innerHTML = `<span class="dot"></span><span>Online · ${escapeText(cfg.companyName)}</span>`;
-      refs.headerAvatar.innerHTML = "";
-      if (cfg.botAvatarUrl) {
-        const img = document.createElement("img");
-        img.src = cfg.botAvatarUrl;
-        img.alt = "";
-        refs.headerAvatar.appendChild(img);
-      } else {
-        refs.headerAvatar.innerHTML = ICON_BOT;
-      }
-      refs.input.placeholder = cfg.placeholder || "Type a message…";
-
-      const restored = await fetchSession(publicKey, sessionId);
-      if (restored.messages.length > 0) {
-        for (const m of restored.messages) renderMessage(m);
-      } else if (cfg.welcomeMessage) {
-        renderMessage({
-          id: "welcome",
-          role: "assistant",
-          content: cfg.welcomeMessage,
-          createdAt: new Date().toISOString(),
-        });
-      }
-      scrollToBottom(true);
+      applyConfig(cfg);
+      await refreshConversations();
       if (getOpenState(publicKey)) setOpen(true);
       updateSendState();
     } catch (err) {
       const code = err instanceof Error ? err.message : "WIDGET_NOT_FOUND";
-      refs.headerTitle.textContent = "Support";
-      refs.input.placeholder = "Unavailable";
-      refs.input.disabled = true;
-      refs.send.disabled = true;
-      refs.attachBtn.disabled = true;
       showError(friendlyError(code));
+      refs.input.disabled = true;
     }
   })();
 }
 
-function buildSkeleton(shadow: ShadowRoot): Refs {
+function buildShell(shadow: ShadowRoot): Refs {
   const root = document.createElement("div");
   root.className = "root";
   root.dataset.position = "bottom-right";
   root.dataset.open = "false";
   root.dataset.unread = "false";
-
   const panel = document.createElement("div");
   panel.className = "panel";
+  panel.dataset.expanded = "false";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Support chat");
 
   panel.innerHTML = `
-    <div class="header">
-      <div class="avatar"></div>
-      <div class="meta">
-        <div class="title"><span></span></div>
-        <div class="subtitle"></div>
-      </div>
-      <button class="close" type="button" aria-label="Close chat">${ICON_CLOSE}</button>
+    <div class="shell" data-screen="home">
+      <section class="screen" data-view="home">
+        <div class="home-hero">
+          <div class="home-top">
+            <div class="home-brand">
+              <div class="home-logo"></div>
+              <span class="home-name"></span>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
+          </div>
+          <p class="home-greeting">Hi there 👋</p>
+          <h1 class="home-title">Help is on the way!</h1>
+        </div>
+        <div class="home-body">
+          <button type="button" class="action-card" data-new-chat-home>
+            <div class="action-card-row">
+              <div>
+                <h3>Send us a message</h3>
+                <p>We will reply as soon as we can</p>
+              </div>
+              <span class="chevron"><span class="i" data-icon="send" data-size="22"></span></span>
+            </div>
+          </button>
+          <div class="promo-card">
+            <p></p>
+            <button type="button" class="btn-primary" data-new-chat>Start chatting</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="screen" data-view="messages">
+        <div class="screen-header">
+          <h2>Messages</h2>
+          <button type="button" class="icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
+        </div>
+        <div class="conv-list"></div>
+        <div class="messages-footer-cta">
+          <button type="button" class="btn-pill" data-new-chat-list>
+            Send us a message
+            <span class="i" data-icon="send" data-size="18"></span>
+          </button>
+        </div>
+      </section>
+
+      <section class="screen" data-view="chat">
+        <div class="chat-header">
+          <button type="button" class="back" data-back aria-label="Back"><span class="i" data-icon="back" data-size="22"></span></button>
+          <div class="chat-header-info">
+            <div class="chat-header-av"></div>
+            <div>
+              <h3 class="chat-header-title"></h3>
+              <p class="chat-header-sub"></p>
+            </div>
+          </div>
+          <div class="chat-header-actions">
+            <div class="header-menu-wrap">
+              <button type="button" class="icon-btn" data-menu-toggle aria-label="More options" aria-expanded="false" aria-haspopup="true"><span class="i" data-icon="more" data-size="20"></span></button>
+              <div class="header-menu" data-open="false" role="menu">
+                <button type="button" class="header-menu-item" data-menu-expand role="menuitem">
+                  <span class="i menu-expand-icon" data-icon="arrows-out" data-size="18"></span>
+                  <span class="menu-expand-label">Expand window</span>
+                </button>
+                <button type="button" class="header-menu-item" data-menu-download role="menuitem" disabled>
+                  <span class="i" data-icon="download" data-size="18"></span>
+                  <span>Download transcript</span>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
+          </div>
+        </div>
+        <div class="error" data-visible="false">
+          <span></span>
+          <button type="button" data-retry>Retry</button>
+        </div>
+        <div class="chat-messages" role="log" aria-live="polite"></div>
+        <div class="status-pill" style="display:none">
+          <div class="av"></div>
+          <span>Waiting for a reply</span>
+        </div>
+        <div class="pending" data-visible="false"></div>
+        <div class="composer">
+          <div class="composer-box">
+            <textarea class="composer-input" rows="1" autocomplete="off"></textarea>
+            <div class="composer-toolbar">
+              <div class="composer-tools">
+                <button type="button" class="tool-btn attach" aria-label="Attach"><span class="i" data-icon="attach" data-size="20"></span></button>
+                <button type="button" class="tool-btn" aria-label="Emoji"><span class="i" data-icon="smile" data-size="20"></span></button>
+              </div>
+              <button type="button" class="composer-send" aria-label="Send" disabled><span class="i" data-icon="arrow-up" data-size="20"></span></button>
+            </div>
+          </div>
+        </div>
+        <input class="file-input" type="file" multiple accept="${ACCEPT}" />
+      </section>
+
+      <nav class="tabbar">
+        <button type="button" class="tab-btn" data-tab="home" data-active="true">
+          <span class="i" data-icon="home" data-size="22"></span>
+          <span>Home</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="messages" data-active="false">
+          <span class="i" data-icon="messages" data-size="22"></span>
+          <span>Messages</span>
+        </button>
+      </nav>
     </div>
-    <div class="messages" role="log" aria-live="polite"></div>
-    <div class="error" style="display:none">
-      <span></span>
-      <button type="button">Retry</button>
-    </div>
-    <div class="pending" data-visible="false"></div>
-    <form class="form" novalidate>
-      <input class="file-input" type="file" multiple accept="${ACCEPT}" />
-      <button class="attach" type="button" aria-label="Attach file">${ICON_ATTACH}</button>
-      <div class="input-wrap">
-        <textarea class="input" rows="1" autocomplete="off" spellcheck="true"></textarea>
-      </div>
-      <button class="send" type="submit" aria-label="Send" disabled>${ICON_SEND}</button>
-    </form>
-    <div class="footer"><a href="https://support-ai.com" target="_blank" rel="noopener noreferrer">Powered by Support AI</a></div>
   `;
 
   const bubble = document.createElement("button");
@@ -465,43 +772,48 @@ function buildSkeleton(shadow: ShadowRoot): Refs {
   bubble.type = "button";
   bubble.setAttribute("aria-label", "Open chat");
   bubble.innerHTML = `
-    <span class="icon-open">${ICON_CHAT}</span>
-    <span class="icon-close">${ICON_CLOSE}</span>
+    <span class="icon-open"><span class="i" data-icon="chat" data-size="26"></span></span>
+    <span class="icon-close"><span class="i" data-icon="x" data-size="26"></span></span>
     <span class="badge" aria-hidden="true"></span>
   `;
 
-  root.appendChild(panel);
-  root.appendChild(bubble);
+  root.append(panel, bubble);
   shadow.appendChild(root);
 
-  const form = panel.querySelector(".form") as HTMLFormElement;
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-  });
+  const shell = panel.querySelector(".shell") as HTMLDivElement;
+  const promoText = panel.querySelector(".promo-card p") as HTMLParagraphElement;
 
   return {
     root,
     bubble,
     panel,
-    headerTitle: panel.querySelector(".header .title span") as HTMLSpanElement,
-    headerSubtitle: panel.querySelector(".header .subtitle") as HTMLDivElement,
-    headerAvatar: panel.querySelector(".header .avatar") as HTMLDivElement,
-    closeBtn: panel.querySelector(".header .close") as HTMLButtonElement,
-    messages: panel.querySelector(".messages") as HTMLDivElement,
+    shell,
+    styleEl: shadow.querySelector("style") as HTMLStyleElement,
+    convList: panel.querySelector(".conv-list") as HTMLDivElement,
+    chatMessages: panel.querySelector(".chat-messages") as HTMLDivElement,
     errorWrap: panel.querySelector(".error") as HTMLDivElement,
     errorText: panel.querySelector(".error span") as HTMLSpanElement,
     pending: panel.querySelector(".pending") as HTMLDivElement,
     fileInput: panel.querySelector(".file-input") as HTMLInputElement,
+    input: panel.querySelector(".composer-input") as HTMLTextAreaElement,
+    sendBtn: panel.querySelector(".composer-send") as HTMLButtonElement,
     attachBtn: panel.querySelector(".attach") as HTMLButtonElement,
-    input: panel.querySelector(".input") as HTMLTextAreaElement,
-    send: panel.querySelector(".send") as HTMLButtonElement,
     badge: bubble.querySelector(".badge") as HTMLSpanElement,
+    tabHome: panel.querySelector('[data-tab="home"]') as HTMLButtonElement,
+    tabMessages: panel.querySelector('[data-tab="messages"]') as HTMLButtonElement,
+    homeName: panel.querySelector(".home-name") as HTMLSpanElement,
+    homeLogo: panel.querySelector(".home-logo") as HTMLDivElement,
+    chatTitle: panel.querySelector(".chat-header-title") as HTMLHeadingElement,
+    chatSubtitle: panel.querySelector(".chat-header-sub") as HTMLParagraphElement,
+    chatAvatar: panel.querySelector(".chat-header-av") as HTMLDivElement,
+    statusPill: panel.querySelector(".status-pill") as HTMLDivElement,
+    promoText,
+    menuWrap: panel.querySelector(".header-menu-wrap") as HTMLDivElement,
+    menuToggle: panel.querySelector("[data-menu-toggle]") as HTMLButtonElement,
+    headerMenu: panel.querySelector(".header-menu") as HTMLDivElement,
+    menuExpand: panel.querySelector("[data-menu-expand]") as HTMLButtonElement,
+    menuExpandIcon: panel.querySelector(".menu-expand-icon") as HTMLSpanElement,
+    menuExpandLabel: panel.querySelector(".menu-expand-label") as HTMLSpanElement,
+    menuDownload: panel.querySelector("[data-menu-download]") as HTMLButtonElement,
   };
-}
-
-function escapeText(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 }

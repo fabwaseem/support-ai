@@ -19,6 +19,10 @@ export class ChatMessageDto {
   @MinLength(1)
   sessionId!: string;
 
+  @IsString()
+  @MinLength(1)
+  conversationId!: string;
+
   @IsOptional()
   @IsString()
   @MaxLength(4000)

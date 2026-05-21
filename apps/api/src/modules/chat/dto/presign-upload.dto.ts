@@ -11,6 +11,10 @@ export class PresignUploadDto {
 
   @IsString()
   @MinLength(1)
+  conversationId!: string;
+
+  @IsString()
+  @MinLength(1)
   @MaxLength(255)
   fileName!: string;
 

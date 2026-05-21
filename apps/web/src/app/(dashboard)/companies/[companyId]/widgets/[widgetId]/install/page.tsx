@@ -80,7 +80,7 @@ export default function InstallPage({
   }
 
   function sendToDeveloper() {
-    const subject = encodeURIComponent("Install our Support AI widget");
+    const subject = encodeURIComponent("Install our Vendale widget");
     const body = encodeURIComponent(
       `Hey,\n\nPlease add this snippet to our website (before </body>):\n\n${baseSnippet}\n\nThanks!`,
     );

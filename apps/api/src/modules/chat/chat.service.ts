@@ -97,9 +97,15 @@ export class ChatService {
   }> {
     const widget = await this.loadActiveWidget(dto.widgetPublicKey);
     this.assertOrigin(widget, origin);
+    await this.assertConversationAccess(
+      widget.id,
+      dto.conversationId,
+      dto.sessionId,
+    );
+
     const result = await this.storage.createPresignedUpload({
       widgetId: widget.id,
-      sessionId: dto.sessionId,
+      sessionId: dto.conversationId,
       fileName: dto.fileName,
       mimeType: dto.mimeType,
       fileSize: dto.fileSize,
@@ -124,25 +130,24 @@ export class ChatService {
     const widget = await this.loadActiveWidget(dto.widgetPublicKey);
     this.assertOrigin(widget, origin);
 
+    const conversation = await this.assertConversationAccess(
+      widget.id,
+      dto.conversationId,
+      dto.sessionId,
+    );
+
     for (const file of attachments) {
-      this.storage.assertKeyScope(file.storageKey, widget.id, dto.sessionId);
+      this.storage.assertKeyScope(
+        file.storageKey,
+        widget.id,
+        dto.conversationId,
+      );
       await this.storage.assertObjectExists(file.storageKey);
     }
 
-    const conversation = await this.prisma.conversation.upsert({
-      where: {
-        widgetId_sessionId: {
-          widgetId: widget.id,
-          sessionId: dto.sessionId,
-        },
-      },
-      create: {
-        widgetId: widget.id,
-        sessionId: dto.sessionId,
-        origin,
-        userAgent,
-      },
-      update: { updatedAt: new Date() },
+    await this.prisma.conversation.update({
+      where: { id: conversation.id },
+      data: { updatedAt: new Date(), origin, userAgent },
     });
 
     const userContent = await this.buildUserContentForAi(text, attachments);
@@ -250,7 +255,79 @@ export class ChatService {
     };
   }
 
-  async getSession(publicKey: string, sessionId: string) {
+  async listConversations(publicKey: string, visitorId: string) {
+    const widget = await this.prisma.widget.findUnique({
+      where: { publicKey },
+      select: { id: true, isActive: true, botName: true, botAvatarUrl: true },
+    });
+    if (!widget || !widget.isActive) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    const rows = await this.prisma.conversation.findMany({
+      where: { widgetId: widget.id, sessionId: visitorId },
+      orderBy: { updatedAt: 'desc' },
+      take: 50,
+      include: {
+        messages: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            content: true,
+            role: true,
+            createdAt: true,
+          },
+        },
+      },
+    });
+
+    return {
+      visitorId,
+      conversations: rows.map((row) => {
+        const last = row.messages[0];
+        return {
+          id: row.id,
+          updatedAt: row.updatedAt,
+          preview: last ? this.previewText(last.content, last.role) : 'New conversation',
+          lastMessageAt: last?.createdAt ?? row.createdAt,
+        };
+      }),
+    };
+  }
+
+  async createConversation(
+    publicKey: string,
+    visitorId: string,
+    origin: string | null,
+    userAgent: string | null,
+  ) {
+    const widget = await this.loadActiveWidget(publicKey);
+    this.assertOrigin(widget, origin);
+
+    const conversation = await this.prisma.conversation.create({
+      data: {
+        widgetId: widget.id,
+        sessionId: visitorId,
+        origin,
+        userAgent,
+      },
+    });
+
+    return {
+      conversationId: conversation.id,
+      visitorId,
+      createdAt: conversation.createdAt,
+    };
+  }
+
+  async getConversation(
+    publicKey: string,
+    conversationId: string,
+    visitorId: string,
+  ) {
     const widget = await this.prisma.widget.findUnique({
       where: { publicKey },
       select: { id: true, isActive: true },
@@ -262,32 +339,168 @@ export class ChatService {
       });
     }
 
-    const conversation = await this.prisma.conversation.findUnique({
-      where: {
-        widgetId_sessionId: { widgetId: widget.id, sessionId },
-      },
-      include: {
-        messages: {
-          orderBy: { createdAt: 'asc' },
-          include: { attachments: true },
-        },
-      },
+    const conversation = await this.assertConversationAccess(
+      widget.id,
+      conversationId,
+      visitorId,
+    );
+
+    const messages = await this.prisma.message.findMany({
+      where: { conversationId: conversation.id },
+      orderBy: { createdAt: 'asc' },
+      include: { attachments: true },
     });
 
     return {
-      sessionId,
-      messages: conversation
-        ? await Promise.all(
-            conversation.messages.map(async (message) => ({
-              id: message.id,
-              role: this.fromPrismaRole(message.role),
-              content: message.content,
-              createdAt: message.createdAt,
-              attachments: await this.mapAttachments(message.attachments),
-            })),
-          )
-        : [],
+      conversationId: conversation.id,
+      visitorId,
+      messages: await Promise.all(
+        messages.map(async (message) => ({
+          id: message.id,
+          role: this.fromPrismaRole(message.role),
+          content: message.content,
+          createdAt: message.createdAt,
+          attachments: await this.mapAttachments(message.attachments),
+        })),
+      ),
     };
+  }
+
+  async exportTranscript(
+    publicKey: string,
+    conversationId: string,
+    visitorId: string,
+  ): Promise<{ body: string; filename: string }> {
+    const widget = await this.prisma.widget.findUnique({
+      where: { publicKey },
+      select: { id: true, isActive: true, botName: true },
+    });
+    if (!widget || !widget.isActive) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    const conversation = await this.assertConversationAccess(
+      widget.id,
+      conversationId,
+      visitorId,
+    );
+
+    const messages = await this.prisma.message.findMany({
+      where: { conversationId: conversation.id },
+      orderBy: { createdAt: 'asc' },
+      include: { attachments: true },
+    });
+
+    const botName = widget.botName?.trim() || 'Support';
+    const started = this.formatTranscriptTimestamp(conversation.createdAt);
+    const exported = this.formatTranscriptTimestamp(new Date());
+    const lines: string[] = [
+      `Conversation with ${botName}`,
+      `Started on ${started}`,
+      '',
+      '---',
+      '',
+    ];
+
+    for (const message of messages) {
+      if (message.role === PrismaMessageRole.system) continue;
+      const label =
+        message.role === PrismaMessageRole.user ? 'Visitor' : botName;
+      const time = this.formatTranscriptMessageTime(message.createdAt);
+      const text = this.transcriptMessageBody(message.content, message.attachments);
+      if (!text) continue;
+      lines.push(`${time} | ${label}: ${text}`, '');
+    }
+
+    lines.push('---', `Exported from ${botName} on ${exported}`);
+
+    return {
+      body: lines.join('\n'),
+      filename: this.transcriptFilename(botName, conversation.createdAt, conversation.id),
+    };
+  }
+
+  /** @deprecated Use getConversation — kept for older widget bundles. */
+  async getSession(publicKey: string, sessionId: string) {
+    const listed = await this.listConversations(publicKey, sessionId);
+    const latest = listed.conversations[0];
+    if (!latest) {
+      return { sessionId, messages: [] };
+    }
+    return this.getConversation(publicKey, latest.id, sessionId);
+  }
+
+  private formatTranscriptTimestamp(date: Date): string {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'longOffset',
+    }).format(date);
+  }
+
+  private formatTranscriptMessageTime(date: Date): string {
+    return new Intl.DateTimeFormat('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(date);
+  }
+
+  private transcriptMessageBody(
+    content: string,
+    attachments: { fileName: string }[],
+  ): string {
+    const trimmed = content.trim();
+    if (trimmed && !trimmed.startsWith('[Shared')) return trimmed;
+    if (attachments.length > 0) {
+      const names = attachments.map((a) => a.fileName).join(', ');
+      return `[Attachment: ${names}]`;
+    }
+    return trimmed;
+  }
+
+  private transcriptFilename(
+    botName: string,
+    startedAt: Date,
+    conversationId: string,
+  ): string {
+    const slug =
+      botName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '') || 'support';
+    const date = startedAt.toISOString().slice(0, 10).replace(/-/g, '_');
+    const id = conversationId.replace(/[^a-z0-9]/gi, '');
+    return `${slug}_${date}_${id}.txt`;
+  }
+
+  private previewText(content: string, role: PrismaMessageRole): string {
+    const trimmed = content.trim();
+    if (!trimmed) return role === PrismaMessageRole.user ? 'You sent a message' : 'New reply';
+    if (trimmed.length <= 72) return trimmed;
+    return `${trimmed.slice(0, 72)}…`;
+  }
+
+  private async assertConversationAccess(
+    widgetId: string,
+    conversationId: string,
+    visitorId: string,
+  ) {
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, widgetId, sessionId: visitorId },
+    });
+    if (!conversation) {
+      throw new NotFoundException({
+        code: 'CONVERSATION_NOT_FOUND',
+        message: 'Conversation not found',
+      });
+    }
+    return conversation;
   }
 
   private async loadActiveWidget(publicKey: string): Promise<ResolvedWidget> {

@@ -12,6 +12,18 @@ export const configuration = () => {
     db: {
       url: env.DATABASE_URL,
     },
+    auth: {
+      secret: env.BETTER_AUTH_SECRET,
+      url:
+        env.BETTER_AUTH_URL ??
+        env.WEB_ORIGIN.split(',')[0]?.trim() ??
+        'http://localhost:3000',
+      webOrigins: env.WEB_ORIGIN.split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+      googleClientId: env.GOOGLE_CLIENT_ID,
+      googleClientSecret: env.GOOGLE_CLIENT_SECRET,
+    },
     openai: {
       apiKey: env.OPENAI_API_KEY,
       defaultModel: env.OPENAI_DEFAULT_MODEL,

@@ -1,5 +1,6 @@
-import { SiteFooter } from "./components/site-footer";
-import { SiteHeader } from "./components/site-header";
+import { Footer, Navbar } from "@/components/landing";
+import { LenisProvider } from "@/components/providers/lenis-provider";
+import Script from "next/script";
 
 export default function MarketingLayout({
   children,
@@ -7,10 +8,17 @@ export default function MarketingLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <SiteHeader />
-      <main className="flex-1">{children}</main>
-      <SiteFooter />
-    </div>
+    <LenisProvider>
+      <div className="bg-landing-hero flex min-h-screen flex-col text-white">
+        <Navbar />
+        <main className="flex flex-1 flex-col">{children}</main>
+        <Footer />
+      </div>
+      <Script
+        src="http://localhost:3000/widget.js"
+        data-widget-id="yNuUpGyknjxNHQlIhIRFeKwl"
+        strategy="afterInteractive"
+      />
+    </LenisProvider>
   );
 }
