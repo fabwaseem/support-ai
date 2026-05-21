@@ -12,6 +12,8 @@ import { LiveWidgetPreview } from "@/components/dashboard/widgets/live-widget-pr
 import { api } from "@/lib/api";
 import { Eye, EyeOff, Loader2, Sparkles } from "@/lib/icons";
 import {
+  WIDGET_CSS_SELECTORS,
+  WIDGET_FONT_OPTIONS,
   widgetUpdateSchema,
   type WidgetUpdateInput,
 } from "@/lib/schemas/widget";
@@ -55,6 +57,8 @@ export function WidgetCustomizeEditor({
       ragTopK: widget.ragTopK ?? 5,
       allowedOrigins: widget.allowedOrigins,
       isActive: widget.isActive,
+      fontFamily: widget.fontFamily ?? "inter",
+      customCss: widget.customCss ?? "",
     },
   });
 
@@ -168,6 +172,8 @@ export function WidgetCustomizeEditor({
               watched.botAvatarUrl && watched.botAvatarUrl !== ""
                 ? watched.botAvatarUrl
                 : null,
+            fontFamily: watched.fontFamily ?? widget.fontFamily ?? "inter",
+            customCss: watched.customCss ?? widget.customCss ?? "",
           }}
         />
       ) : null}
@@ -249,6 +255,49 @@ export function WidgetCustomizeEditor({
                 <div className="dash-field">
                   <label htmlFor="w-placeholder">Input placeholder</label>
                   <input id="w-placeholder" {...register("placeholder")} />
+                </div>
+                <div className="dash-field">
+                  <label htmlFor="w-font">Font family</label>
+                  <select id="w-font" {...register("fontFamily")}>
+                    {WIDGET_FONT_OPTIONS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="dash-field-hint">
+                    Applies to all widget text. Google Fonts load automatically.
+                  </span>
+                </div>
+                <div className="dash-field">
+                  <label htmlFor="w-custom-css">Custom CSS</label>
+                  <textarea
+                    id="w-custom-css"
+                    rows={8}
+                    className="dash-textarea-mono"
+                    placeholder={`#sai-widget-launcher {\n  box-shadow: 0 8px 32px rgba(0,0,0,0.2);\n}`}
+                    {...register("customCss")}
+                  />
+                  {errors.customCss ? (
+                    <span className="dash-field-error">
+                      {errors.customCss.message}
+                    </span>
+                  ) : null}
+                  <span className="dash-field-hint">
+                    Injected into the widget. Use the selectors below — no{" "}
+                    <code>@import</code> or scripts.
+                  </span>
+                  <details className="dash-css-reference">
+                    <summary>CSS selectors reference</summary>
+                    <ul className="dash-css-reference-list">
+                      {WIDGET_CSS_SELECTORS.map((row) => (
+                        <li key={"id" in row ? row.id : row.class}>
+                          <code>{"id" in row ? row.id : row.class}</code>
+                          <span>{row.desc}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 </div>
               </div>
             ) : null}

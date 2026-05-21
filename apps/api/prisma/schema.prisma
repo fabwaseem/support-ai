@@ -145,6 +145,8 @@ model Widget {
   placeholder    String         @default("Type your message...")
   botName        String         @default("Assistant")
   botAvatarUrl   String?
+  fontFamily     String         @default("inter")
+  customCss      String         @default("")
 
   systemPrompt String
   model        AIModel @default(gpt_4o_mini)

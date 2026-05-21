@@ -30,6 +30,8 @@ export type LiveWidgetPreviewConfig = {
   placeholder: string;
   botName: string;
   botAvatarUrl: string | null;
+  fontFamily: string;
+  customCss: string;
 };
 
 function hasWidgetApi(): boolean {
@@ -92,6 +94,8 @@ function buildConfig(
     botName: config.botName,
     botAvatarUrl: config.botAvatarUrl,
     companyName,
+    fontFamily: config.fontFamily,
+    customCss: config.customCss,
   };
 }
 
@@ -226,6 +230,8 @@ export function LiveWidgetPreview({
     config.placeholder,
     config.botName,
     config.botAvatarUrl,
+    config.fontFamily,
+    config.customCss,
     companyName,
   ]);
 

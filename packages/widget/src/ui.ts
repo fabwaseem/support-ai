@@ -10,6 +10,8 @@ import {
 import { applyIcons, fillIcon, icon } from "./icons";
 import { renderInline } from "./markdown";
 import { formatRelativeTime, getOpenState, getVisitorId, setOpenState } from "./state";
+import { sanitizeCustomCss } from "./custom-css";
+import { fontStack, googleFontUrl, normalizeFontFamily } from "./fonts";
 import { buildStyles } from "./styles";
 import type {
   ChatMessage,
@@ -109,7 +111,12 @@ export function mount(
   shadow.appendChild(fontLink);
 
   const styleEl = document.createElement("style");
+  styleEl.id = "sai-base-styles";
   shadow.appendChild(styleEl);
+
+  const customStyleEl = document.createElement("style");
+  customStyleEl.id = "sai-custom-css";
+  shadow.appendChild(customStyleEl);
 
   const refs = buildShell(shadow);
   applyIcons(shadow);
@@ -255,7 +262,8 @@ export function mount(
   function appendWelcomeToChat(): void {
     if (!config?.welcomeMessage) return;
     const hint = document.createElement("div");
-    hint.className = "chat-hint";
+    hint.className = "chat-hint sai-chat-hint";
+    hint.id = "sai-chat-hint";
     hint.textContent = "Ask us anything, or share your feedback.";
     refs.chatMessages.appendChild(hint);
     renderMessage({
@@ -292,9 +300,18 @@ export function mount(
     }
   }
 
+  function applyTheme(cfg: WidgetConfig): void {
+    const fontKey = normalizeFontFamily(cfg.fontFamily);
+    const href = googleFontUrl(fontKey);
+    if (href) fontLink.href = href;
+    else fontLink.removeAttribute("href");
+    styleEl.textContent = buildStyles(cfg.brandColor, fontStack(fontKey));
+    customStyleEl.textContent = sanitizeCustomCss(cfg.customCss);
+  }
+
   function applyConfig(cfg: WidgetConfig): void {
     config = cfg;
-    styleEl.textContent = buildStyles(cfg.brandColor);
+    applyTheme(cfg);
     refs.root.dataset.position = cfg.position;
     refs.homeName.textContent = cfg.botName || cfg.companyName;
     refs.chatTitle.textContent = cfg.botName || "Support";
@@ -333,7 +350,7 @@ export function mount(
     refs.convList.innerHTML = "";
     if (conversations.length === 0) {
       const empty = document.createElement("div");
-      empty.className = "conv-empty";
+      empty.className = "conv-empty sai-conv-empty";
       empty.textContent = "No messages yet. Start a conversation below.";
       refs.convList.appendChild(empty);
       return;
@@ -341,7 +358,7 @@ export function mount(
     for (const conv of conversations) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "conv-item";
+      btn.className = "conv-item sai-conv-item";
       btn.innerHTML = `
         <div class="conv-av"></div>
         <div class="conv-meta">
@@ -478,7 +495,7 @@ export function mount(
   function renderMessage(message: ChatMessage): void {
     if (message.role === "system") return;
     const row = document.createElement("div");
-    row.className = `row ${message.role === "user" ? "user" : "bot"}`;
+    row.className = `row sai-message-row ${message.role === "user" ? "user sai-message-row--user" : "bot sai-message-row--bot"}`;
     row.dataset.messageId = message.id;
 
     if (message.role !== "user") {
@@ -489,7 +506,7 @@ export function mount(
     }
 
     const msg = document.createElement("div");
-    msg.className = "msg";
+    msg.className = "msg sai-message-bubble";
     if (message.content && !message.content.startsWith("[Shared")) {
       msg.innerHTML = renderInline(message.content);
     }
@@ -718,119 +735,121 @@ export function mount(
 
 function buildShell(shadow: ShadowRoot): Refs {
   const root = document.createElement("div");
-  root.className = "root";
+  root.id = "sai-widget-root";
+  root.className = "root sai-root";
   root.dataset.position = "bottom-right";
   root.dataset.open = "false";
   root.dataset.unread = "false";
   const panel = document.createElement("div");
-  panel.className = "panel";
+  panel.id = "sai-widget-panel";
+  panel.className = "panel sai-panel";
   panel.dataset.expanded = "false";
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", "Support chat");
 
   panel.innerHTML = `
-    <div class="shell" data-screen="home">
-      <section class="screen" data-view="home">
-        <div class="home-hero">
-          <div class="home-top">
-            <div class="home-brand">
-              <div class="home-logo"></div>
-              <span class="home-name"></span>
+    <div id="sai-widget-shell" class="shell sai-shell" data-screen="home">
+      <section id="sai-screen-home" class="screen sai-screen" data-view="home">
+        <div id="sai-home-hero" class="home-hero sai-home-hero">
+          <div class="home-top sai-home-top">
+            <div class="home-brand sai-home-brand">
+              <div id="sai-home-logo" class="home-logo sai-home-logo"></div>
+              <span id="sai-home-name" class="home-name sai-home-name"></span>
             </div>
-            <button type="button" class="icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
+            <button type="button" class="icon-btn sai-icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
           </div>
-          <p class="home-greeting">Hi there 👋</p>
-          <h1 class="home-title">Help is on the way!</h1>
+          <p id="sai-home-greeting" class="home-greeting sai-home-greeting">Hi there 👋</p>
+          <h1 id="sai-home-title" class="home-title sai-home-title">Help is on the way!</h1>
         </div>
-        <div class="home-body">
-          <button type="button" class="action-card" data-new-chat-home>
-            <div class="action-card-row">
+        <div id="sai-home-body" class="home-body sai-home-body">
+          <button type="button" id="sai-home-action-card" class="action-card sai-action-card" data-new-chat-home>
+            <div class="action-card-row sai-action-card-row">
               <div>
                 <h3>Send us a message</h3>
                 <p>We will reply as soon as we can</p>
               </div>
-              <span class="chevron"><span class="i" data-icon="send" data-size="22"></span></span>
+              <span class="chevron sai-chevron"><span class="i" data-icon="send" data-size="22"></span></span>
             </div>
           </button>
-          <div class="promo-card">
-            <p></p>
-            <button type="button" class="btn-primary" data-new-chat>Start chatting</button>
+          <div id="sai-home-promo" class="promo-card sai-promo-card">
+            <p id="sai-home-promo-text"></p>
+            <button type="button" id="sai-home-start-chat" class="btn-primary sai-btn-primary" data-new-chat>Start chatting</button>
           </div>
         </div>
       </section>
 
-      <section class="screen" data-view="messages">
-        <div class="screen-header">
+      <section id="sai-screen-messages" class="screen sai-screen" data-view="messages">
+        <div id="sai-messages-header" class="screen-header sai-screen-header">
           <h2>Messages</h2>
-          <button type="button" class="icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
+          <button type="button" class="icon-btn sai-icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
         </div>
-        <div class="conv-list"></div>
-        <div class="messages-footer-cta">
-          <button type="button" class="btn-pill" data-new-chat-list>
+        <div id="sai-messages-list" class="conv-list sai-conv-list"></div>
+        <div id="sai-messages-footer" class="messages-footer-cta sai-messages-footer">
+          <button type="button" id="sai-messages-new-chat" class="btn-pill sai-btn-pill" data-new-chat-list>
             Send us a message
             <span class="i" data-icon="send" data-size="18"></span>
           </button>
         </div>
       </section>
 
-      <section class="screen" data-view="chat">
-        <div class="chat-header">
-          <button type="button" class="back" data-back aria-label="Back"><span class="i" data-icon="back" data-size="22"></span></button>
-          <div class="chat-header-info">
-            <div class="chat-header-av"></div>
+      <section id="sai-screen-chat" class="screen sai-screen" data-view="chat">
+        <div id="sai-chat-header" class="chat-header sai-chat-header">
+          <button type="button" id="sai-chat-back" class="back sai-back-btn" data-back aria-label="Back"><span class="i" data-icon="back" data-size="22"></span></button>
+          <div class="chat-header-info sai-chat-header-info">
+            <div id="sai-chat-avatar" class="chat-header-av sai-chat-avatar"></div>
             <div>
-              <h3 class="chat-header-title"></h3>
-              <p class="chat-header-sub"></p>
+              <h3 id="sai-chat-title" class="chat-header-title sai-chat-title"></h3>
+              <p id="sai-chat-subtitle" class="chat-header-sub sai-chat-subtitle"></p>
             </div>
           </div>
-          <div class="chat-header-actions">
-            <div class="header-menu-wrap">
-              <button type="button" class="icon-btn" data-menu-toggle aria-label="More options" aria-expanded="false" aria-haspopup="true"><span class="i" data-icon="more" data-size="20"></span></button>
-              <div class="header-menu" data-open="false" role="menu">
-                <button type="button" class="header-menu-item" data-menu-expand role="menuitem">
+          <div class="chat-header-actions sai-chat-header-actions">
+            <div id="sai-header-menu-wrap" class="header-menu-wrap sai-header-menu-wrap">
+              <button type="button" class="icon-btn sai-icon-btn" data-menu-toggle aria-label="More options" aria-expanded="false" aria-haspopup="true"><span class="i" data-icon="more" data-size="20"></span></button>
+              <div id="sai-header-menu" class="header-menu sai-header-menu" data-open="false" role="menu">
+                <button type="button" class="header-menu-item sai-header-menu-item" data-menu-expand role="menuitem">
                   <span class="i menu-expand-icon" data-icon="arrows-out" data-size="18"></span>
                   <span class="menu-expand-label">Expand window</span>
                 </button>
-                <button type="button" class="header-menu-item" data-menu-download role="menuitem" disabled>
+                <button type="button" class="header-menu-item sai-header-menu-item" data-menu-download role="menuitem" disabled>
                   <span class="i" data-icon="download" data-size="18"></span>
                   <span>Download transcript</span>
                 </button>
               </div>
             </div>
-            <button type="button" class="icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
+            <button type="button" class="icon-btn sai-icon-btn" data-close aria-label="Close"><span class="i" data-icon="x" data-size="20"></span></button>
           </div>
         </div>
-        <div class="error" data-visible="false">
+        <div id="sai-chat-error" class="error sai-error" data-visible="false">
           <span></span>
           <button type="button" data-retry>Retry</button>
         </div>
-        <div class="chat-messages" role="log" aria-live="polite"></div>
-        <div class="status-pill" style="display:none">
-          <div class="av"></div>
+        <div id="sai-chat-messages" class="chat-messages sai-chat-messages" role="log" aria-live="polite"></div>
+        <div id="sai-chat-status" class="status-pill sai-status-pill" style="display:none">
+          <div class="av sai-avatar"></div>
           <span>Waiting for a reply</span>
         </div>
-        <div class="pending" data-visible="false"></div>
-        <div class="composer">
-          <div class="composer-box">
-            <textarea class="composer-input" rows="1" autocomplete="off"></textarea>
-            <div class="composer-toolbar">
-              <div class="composer-tools">
-                <button type="button" class="tool-btn attach" aria-label="Attach"><span class="i" data-icon="attach" data-size="20"></span></button>
-                <button type="button" class="tool-btn" aria-label="Emoji"><span class="i" data-icon="smile" data-size="20"></span></button>
+        <div id="sai-chat-pending" class="pending sai-pending" data-visible="false"></div>
+        <div id="sai-chat-composer" class="composer sai-composer">
+          <div class="composer-box sai-composer-box">
+            <textarea id="sai-composer-input" class="composer-input sai-composer-input" rows="1" autocomplete="off"></textarea>
+            <div class="composer-toolbar sai-composer-toolbar">
+              <div class="composer-tools sai-composer-tools">
+                <button type="button" id="sai-composer-attach" class="tool-btn attach sai-tool-btn" aria-label="Attach"><span class="i" data-icon="attach" data-size="20"></span></button>
+                <button type="button" class="tool-btn sai-tool-btn" aria-label="Emoji"><span class="i" data-icon="smile" data-size="20"></span></button>
               </div>
-              <button type="button" class="composer-send" aria-label="Send" disabled><span class="i" data-icon="arrow-up" data-size="20"></span></button>
+              <button type="button" id="sai-composer-send" class="composer-send sai-composer-send" aria-label="Send" disabled><span class="i" data-icon="arrow-up" data-size="20"></span></button>
             </div>
           </div>
         </div>
-        <input class="file-input" type="file" multiple accept="${ACCEPT}" />
+        <input id="sai-file-input" class="file-input sai-file-input" type="file" multiple accept="${ACCEPT}" />
       </section>
 
-      <nav class="tabbar">
-        <button type="button" class="tab-btn" data-tab="home" data-active="true">
+      <nav id="sai-tabbar" class="tabbar sai-tabbar">
+        <button type="button" id="sai-tab-home" class="tab-btn sai-tab-btn" data-tab="home" data-active="true">
           <span class="i" data-icon="home" data-size="22"></span>
           <span>Home</span>
         </button>
-        <button type="button" class="tab-btn" data-tab="messages" data-active="false">
+        <button type="button" id="sai-tab-messages" class="tab-btn sai-tab-btn" data-tab="messages" data-active="false">
           <span class="i" data-icon="messages" data-size="22"></span>
           <span>Messages</span>
         </button>
@@ -839,7 +858,8 @@ function buildShell(shadow: ShadowRoot): Refs {
   `;
 
   const bubble = document.createElement("button");
-  bubble.className = "bubble";
+  bubble.id = "sai-widget-launcher";
+  bubble.className = "bubble sai-bubble";
   bubble.type = "button";
   bubble.setAttribute("aria-label", "Open chat");
   bubble.innerHTML = `
@@ -852,7 +872,7 @@ function buildShell(shadow: ShadowRoot): Refs {
   shadow.appendChild(root);
 
   const shell = panel.querySelector(".shell") as HTMLDivElement;
-  const promoText = panel.querySelector(".promo-card p") as HTMLParagraphElement;
+  const promoText = panel.querySelector("#sai-home-promo-text") as HTMLParagraphElement;
 
   return {
     root,

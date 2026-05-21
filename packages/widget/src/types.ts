@@ -7,6 +7,8 @@ export type WidgetConfig = {
   botName: string;
   botAvatarUrl: string | null;
   companyName: string;
+  fontFamily: string;
+  customCss: string;
 };
 
 export type ConversationSummary = {

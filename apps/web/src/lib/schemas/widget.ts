@@ -2,6 +2,32 @@ import { z } from "zod";
 
 export const widgetPositionSchema = z.enum(["bottom-right", "bottom-left"]);
 export const aiModelSchema = z.enum(["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"]);
+export const widgetFontFamilySchema = z.enum([
+  "inter",
+  "system",
+  "roboto",
+  "open-sans",
+  "lato",
+  "poppins",
+  "merriweather",
+  "georgia",
+  "dm-sans",
+]);
+
+export type WidgetFontFamily = z.infer<typeof widgetFontFamilySchema>;
+
+export const WIDGET_FONT_OPTIONS: { value: WidgetFontFamily; label: string }[] =
+  [
+    { value: "inter", label: "Inter" },
+    { value: "system", label: "System UI" },
+    { value: "roboto", label: "Roboto" },
+    { value: "open-sans", label: "Open Sans" },
+    { value: "lato", label: "Lato" },
+    { value: "poppins", label: "Poppins" },
+    { value: "merriweather", label: "Merriweather" },
+    { value: "georgia", label: "Georgia" },
+    { value: "dm-sans", label: "DM Sans" },
+  ];
 
 export const widgetCreateSchema = z.object({
   name: z.string().min(2).max(80),
@@ -31,7 +57,35 @@ export const widgetUpdateSchema = z.object({
   ragTopK: z.number().int().min(1).max(12),
   allowedOrigins: z.array(z.string()),
   isActive: z.boolean(),
+  fontFamily: widgetFontFamilySchema,
+  customCss: z.string().max(8000),
 });
+
+export const WIDGET_CSS_SELECTORS = [
+  { id: "#sai-widget-root", desc: "Widget root (position, spacing)" },
+  { id: "#sai-widget-launcher", desc: "Floating launcher button" },
+  { id: "#sai-widget-panel", desc: "Chat panel container" },
+  { id: "#sai-screen-home", desc: "Home screen" },
+  { id: "#sai-home-hero", desc: "Home header area" },
+  { id: "#sai-home-greeting", desc: "Home greeting line" },
+  { id: "#sai-home-title", desc: "Home title" },
+  { id: "#sai-home-action-card", desc: "“Send us a message” card" },
+  { id: "#sai-home-promo", desc: "Promo card block" },
+  { id: "#sai-screen-messages", desc: "Messages list screen" },
+  { id: "#sai-messages-list", desc: "Conversation list" },
+  { id: "#sai-screen-chat", desc: "Chat screen" },
+  { id: "#sai-chat-header", desc: "Chat header bar" },
+  { id: "#sai-chat-messages", desc: "Message thread" },
+  { id: "#sai-chat-composer", desc: "Composer area" },
+  { id: "#sai-composer-input", desc: "Message input" },
+  { id: "#sai-composer-send", desc: "Send button" },
+  { class: ".sai-message-row--user", desc: "User message row" },
+  { class: ".sai-message-row--bot", desc: "Bot message row" },
+  { class: ".msg", desc: "Message bubble text" },
+  { class: ".sai-message-bubble", desc: "Message bubble (alias)" },
+  { class: ".sai-bubble", desc: "Launcher (class alias)" },
+  { class: ".sai-panel", desc: "Panel (class alias)" },
+] as const;
 
 export type WidgetUpdateInput = z.infer<typeof widgetUpdateSchema>;
 

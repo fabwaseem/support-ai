@@ -1,4 +1,7 @@
-export function buildStyles(brandColor: string): string {
+export function buildStyles(
+  brandColor: string,
+  fontFamilyStack = '"Inter", ui-sans-serif, system-ui, sans-serif',
+): string {
   const brandDark = mixHex(brandColor, "#0c1222", 0.78);
   const brandSoft = mixHex(brandColor, "#f0fdf9", 0.22);
   const homeGradient = `linear-gradient(145deg, color-mix(in srgb, ${brandColor} 22%, #f7fee7) 0%, color-mix(in srgb, ${brandColor} 38%, #ecfccb) 42%, #fafaf9 100%)`;
@@ -20,7 +23,7 @@ export function buildStyles(brandColor: string): string {
   --sai-radius-lg: 20px;
   --sai-radius-md: 14px;
   --sai-radius-sm: 10px;
-  --sai-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sai-font: ${fontFamilyStack};
   all: initial;
   font-family: var(--sai-font);
   color: var(--sai-fg);

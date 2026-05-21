@@ -62,6 +62,8 @@ export class ChatService {
         placeholder: true,
         botName: true,
         botAvatarUrl: true,
+        fontFamily: true,
+        customCss: true,
         company: { select: { name: true } },
       },
     });
@@ -80,6 +82,8 @@ export class ChatService {
       botName: widget.botName,
       botAvatarUrl: widget.botAvatarUrl,
       companyName: widget.company.name,
+      fontFamily: widget.fontFamily || 'inter',
+      customCss: widget.customCss ?? '',
     };
   }
 

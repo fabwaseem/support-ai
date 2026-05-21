@@ -15,6 +15,16 @@ export type CompanyDetail = Company & {
 
 export type WidgetPosition = "bottom-right" | "bottom-left";
 export type AIModel = "gpt-4o-mini" | "gpt-4o" | "gpt-3.5-turbo";
+export type WidgetFontFamily =
+  | "inter"
+  | "system"
+  | "roboto"
+  | "open-sans"
+  | "lato"
+  | "poppins"
+  | "merriweather"
+  | "georgia"
+  | "dm-sans";
 
 export type Widget = {
   id: string;
@@ -29,6 +39,8 @@ export type Widget = {
   placeholder: string;
   botName: string;
   botAvatarUrl: string | null;
+  fontFamily: WidgetFontFamily;
+  customCss: string;
 
   systemPrompt: string;
   model: AIModel;

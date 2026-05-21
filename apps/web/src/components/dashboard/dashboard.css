@@ -2100,3 +2100,41 @@
   line-height: 1.5;
 }
 
+.dash-css-reference {
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.dash-css-reference summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--dash-primary);
+}
+
+.dash-css-reference-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.dash-css-reference-list li {
+  display: grid;
+  grid-template-columns: minmax(140px, 42%) 1fr;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.dash-css-reference-list code {
+  font-size: 11px;
+  color: var(--dash-text);
+}
+
+.dash-css-reference-list span {
+  color: var(--dash-muted);
+}
+

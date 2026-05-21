@@ -1,0 +1,2 @@
+ALTER TABLE "widgets" ADD COLUMN "fontFamily" TEXT NOT NULL DEFAULT 'inter';
+ALTER TABLE "widgets" ADD COLUMN "customCss" TEXT NOT NULL DEFAULT '';

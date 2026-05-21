@@ -27,6 +27,8 @@ type WidgetRow = {
   placeholder: string;
   botName: string;
   botAvatarUrl: string | null;
+  fontFamily: string;
+  customCss: string;
   systemPrompt: string;
   model: PrismaAIModel;
   temperature: number;
@@ -123,6 +125,8 @@ export class WidgetsService {
       data.businessContext = dto.businessContext;
     if (dto.ragEnabled !== undefined) data.ragEnabled = dto.ragEnabled;
     if (dto.ragTopK !== undefined) data.ragTopK = dto.ragTopK;
+    if (dto.fontFamily !== undefined) data.fontFamily = dto.fontFamily;
+    if (dto.customCss !== undefined) data.customCss = dto.customCss;
 
     const updated = await this.prisma.widget.update({
       where: { id },
@@ -214,6 +218,8 @@ export class WidgetsService {
       placeholder: widget.placeholder,
       botName: widget.botName,
       botAvatarUrl: widget.botAvatarUrl,
+      fontFamily: widget.fontFamily,
+      customCss: widget.customCss,
       systemPrompt: widget.systemPrompt,
       model:
         widget.model === PrismaAIModel.gpt_4o

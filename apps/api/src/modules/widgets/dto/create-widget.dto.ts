@@ -17,6 +17,18 @@ export enum AIModel {
   GPT35 = 'gpt-3.5-turbo',
 }
 
+export enum WidgetFontFamily {
+  Inter = 'inter',
+  System = 'system',
+  Roboto = 'roboto',
+  OpenSans = 'open-sans',
+  Lato = 'lato',
+  Poppins = 'poppins',
+  Merriweather = 'merriweather',
+  Georgia = 'georgia',
+  DmSans = 'dm-sans',
+}
+
 export class CreateWidgetDto {
   @IsString()
   @MinLength(2)

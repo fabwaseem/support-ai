@@ -17,7 +17,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { IsHostname } from '../../../common/validators/is-hostname.validator';
-import { AIModel, WidgetPosition } from './create-widget.dto';
+import { AIModel, WidgetFontFamily, WidgetPosition } from './create-widget.dto';
 
 export class UpdateWidgetDto {
   @IsOptional()
@@ -106,4 +106,13 @@ export class UpdateWidgetDto {
   @Min(1)
   @Max(12)
   ragTopK?: number;
+
+  @IsOptional()
+  @IsEnum(WidgetFontFamily)
+  fontFamily?: WidgetFontFamily;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(8000)
+  customCss?: string;
 }

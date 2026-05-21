@@ -9,6 +9,8 @@ export type WidgetPreviewConfig = {
   botName: string;
   botAvatarUrl: string | null;
   companyName: string;
+  fontFamily: string;
+  customCss: string;
 };
 
 export type WidgetInstanceHandle = {
