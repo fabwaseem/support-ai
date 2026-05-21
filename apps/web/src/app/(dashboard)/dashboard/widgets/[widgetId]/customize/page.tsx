@@ -14,23 +14,17 @@ export default function CustomizeWidgetPage({
   const { widgetId } = use(params);
   const queryClient = useQueryClient();
 
-  const widgetQuery = useQuery<Widget>({
+  const { data: widget } = useQuery<Widget>({
     queryKey: ["widget", widgetId],
     queryFn: async () =>
       (await api.get<Widget>(`/v1/widgets/${widgetId}`)).data,
   });
 
-  if (widgetQuery.isLoading || !widgetQuery.data) {
-    return (
-      <div className="dash-loading-screen">
-        <div className="dash-loading-spinner" />
-      </div>
-    );
-  }
+  if (!widget) return null;
 
   return (
     <WidgetCustomizeEditor
-      widget={widgetQuery.data}
+      widget={widget}
       onSaved={(next) => {
         queryClient.setQueryData(["widget", widgetId], next);
         queryClient.invalidateQueries({ queryKey: ["widgets"] });

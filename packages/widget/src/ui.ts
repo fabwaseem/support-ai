@@ -10,7 +10,7 @@ import {
 } from "./api";
 import { applyIcons, fillIcon, icon } from "./icons";
 import { renderInline } from "./markdown";
-import { formatRelativeTime, getOpenState, setOpenState } from "./state";
+import { formatRelativeTime } from "./state";
 import { sanitizeCustomCss } from "./custom-css";
 import { fontStack, googleFontUrl, normalizeFontFamily } from "./fonts";
 import { buildStyles } from "./styles";
@@ -210,7 +210,6 @@ export function mount(
 
   function setOpen(open: boolean): void {
     refs.root.dataset.open = open ? "true" : "false";
-    setOpenState(publicKey, open);
     if (!open) {
       closeHeaderMenu();
     }
@@ -722,7 +721,6 @@ export function mount(
       }
       if (!preview) {
         await refreshConversations();
-        if (getOpenState(publicKey)) setOpen(true);
       } else if (options?.startOpen !== false) {
         setOpen(true);
       }

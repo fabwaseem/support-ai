@@ -1,5 +1,4 @@
 const VISITOR_TOKEN_KEY = "support-ai:visitor-token";
-const OPEN_KEY = "support-ai:open";
 
 export function getVisitorToken(publicKey: string): string | null {
   const key = `${VISITOR_TOKEN_KEY}:${publicKey}`;
@@ -14,22 +13,6 @@ export function setVisitorToken(publicKey: string, token: string): void {
   const key = `${VISITOR_TOKEN_KEY}:${publicKey}`;
   try {
     localStorage.setItem(key, token);
-  } catch {
-    // ignore
-  }
-}
-
-export function getOpenState(publicKey: string): boolean {
-  try {
-    return localStorage.getItem(`${OPEN_KEY}:${publicKey}`) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function setOpenState(publicKey: string, open: boolean): void {
-  try {
-    localStorage.setItem(`${OPEN_KEY}:${publicKey}`, open ? "1" : "0");
   } catch {
     // ignore
   }

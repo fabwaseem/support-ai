@@ -17,7 +17,7 @@ const TITLES: Record<string, string> = {
 function pageTitle(pathname: string) {
   if (pathname.startsWith("/dashboard/widgets")) {
     if (pathname.includes("/analytics")) return "Analytics";
-    if (pathname.includes("/customize")) return "Customize";
+    if (pathname.endsWith("/customize")) return "Customize";
     if (pathname.includes("/install")) return "Install";
     if (pathname.includes("/conversations")) return "Conversations";
     const parts = pathname.split("/").filter(Boolean);

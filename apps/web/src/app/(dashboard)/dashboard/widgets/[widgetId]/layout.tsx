@@ -3,6 +3,7 @@
 import { use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { WidgetSubnav } from "@/components/dashboard/widgets/widget-subnav";
+import { WidgetLoading } from "@/components/dashboard/widgets/widget-ui";
 import { api } from "@/lib/api";
 import type { Widget } from "@/types";
 
@@ -22,21 +23,18 @@ export default function WidgetLayout({
   });
 
   if (isLoading || !widget) {
-    return (
-      <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="size-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    );
+    return <WidgetLoading />;
   }
 
   return (
-    <div className="-mt-1 flex flex-col gap-6">
+    <div className="wks-page">
       <WidgetSubnav
         widgetId={widgetId}
         widgetName={widget.name}
+        brandColor={widget.brandColor}
         isActive={widget.isActive}
       />
-      <div>{children}</div>
+      {children}
     </div>
   );
 }

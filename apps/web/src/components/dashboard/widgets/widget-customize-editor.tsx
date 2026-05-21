@@ -147,14 +147,16 @@ export function WidgetCustomizeEditor({
 
   return (
     <form
-      className="dash-widget-customize"
+      className="wks-customize"
+      data-dirty={isDirty ? "true" : "false"}
       onSubmit={handleSubmit((values) => save.mutate(values))}
     >
-      <div className="dash-widget-customize-toolbar">
-        <p className="dash-widget-customize-hint">
+      <div className="wks-customize-bar">
+        <p className="wks-customize-status">
+          <span className="wks-customize-status-dot" aria-hidden />
           {isDirty ? "Unsaved changes" : "All changes saved"}
         </p>
-        <div className="dash-widget-customize-toolbar-actions">
+        <div className="wks-customize-actions">
           <button
             type="button"
             className="dash-outline-btn dash-btn-sm"
@@ -163,7 +165,7 @@ export function WidgetCustomizeEditor({
             onClick={() => setPreviewOn((on) => !on)}
           >
             {previewOn ? <EyeOff size={16} /> : <Eye size={16} />}
-            {previewOn ? "Hide preview" : "Show preview"}
+            {previewOn ? "Hide preview" : "Live preview"}
           </button>
           <button
             type="submit"
@@ -177,43 +179,45 @@ export function WidgetCustomizeEditor({
       </div>
 
       {previewOn ? (
-        <LiveWidgetPreview
-          config={{
-            publicKey: widget.publicKey,
-            brandColor: watched.brandColor ?? widget.brandColor,
-            position: watched.position ?? widget.position,
-            welcomeMessage: watched.welcomeMessage ?? widget.welcomeMessage,
-            placeholder: watched.placeholder ?? widget.placeholder,
-            botName: watched.botName ?? widget.botName,
-            botAvatarUrl:
-              watched.botAvatarUrl && watched.botAvatarUrl !== ""
-                ? watched.botAvatarUrl
-                : null,
-            fontFamily: watched.fontFamily ?? widget.fontFamily ?? "inter",
-            customCss: watched.customCss ?? widget.customCss ?? "",
-          }}
-        />
+        <div className="wks-customize-preview">
+          <LiveWidgetPreview
+            config={{
+              publicKey: widget.publicKey,
+              brandColor: watched.brandColor ?? widget.brandColor,
+              position: watched.position ?? widget.position,
+              welcomeMessage: watched.welcomeMessage ?? widget.welcomeMessage,
+              placeholder: watched.placeholder ?? widget.placeholder,
+              botName: watched.botName ?? widget.botName,
+              botAvatarUrl:
+                watched.botAvatarUrl && watched.botAvatarUrl !== ""
+                  ? watched.botAvatarUrl
+                  : null,
+              fontFamily: watched.fontFamily ?? widget.fontFamily ?? "inter",
+              customCss: watched.customCss ?? widget.customCss ?? "",
+            }}
+          />
+        </div>
       ) : null}
 
-      <div className="dash-widget-customize-grid">
-        <div className="dash-panel dash-widget-customize-panel">
-          <div className="dash-tabs" role="tablist">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                className="dash-tabs-trigger"
-                data-active={tab === t.id ? "true" : "false"}
-                onClick={() => setTab(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+      <div className="wks-customize-layout">
+        <nav className="wks-customize-nav" role="tablist" aria-label="Settings">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className="wks-customize-tab"
+              data-active={tab === t.id ? "true" : "false"}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
 
-          <div className="dash-tabs-panel">
+        <div className="wks-customize-panel dash-panel">
+          <div className="wks-customize-panel-inner" role="tabpanel">
             {tab === "appearance" ? (
               <div className="dash-form-stack">
                 <div className="dash-field">
@@ -351,12 +355,10 @@ export function WidgetCustomizeEditor({
                     {...register("businessContext")}
                   />
                 </div>
-                <div className="dash-toggle-card">
+                <div className="wks-toggle-row">
                   <div>
-                    <p className="dash-toggle-card-title">
-                      Knowledge base (RAG)
-                    </p>
-                    <p className="dash-toggle-card-sub">
+                    <p className="wks-toggle-title">Knowledge base (RAG)</p>
+                    <p className="wks-toggle-sub">
                       Retrieve relevant docs before each reply.
                     </p>
                   </div>
@@ -395,9 +397,7 @@ export function WidgetCustomizeEditor({
                   <div className="dash-field">
                     <label htmlFor="w-temp">
                       Temperature ·{" "}
-                      <span className="font-mono">
-                        {watched.temperature?.toFixed(1) ?? "0.7"}
-                      </span>
+                      <code>{watched.temperature?.toFixed(1) ?? "0.7"}</code>
                     </label>
                     <input
                       id="w-temp"
@@ -434,7 +434,7 @@ export function WidgetCustomizeEditor({
                     Send test message
                   </button>
                   {testReply ? (
-                    <div className="dash-test-reply">{testReply}</div>
+                    <div className="wks-test-reply">{testReply}</div>
                   ) : null}
                 </div>
               </div>
@@ -461,10 +461,10 @@ export function WidgetCustomizeEditor({
                     Leave empty to allow any origin (testing only).
                   </span>
                 </div>
-                <div className="dash-toggle-card">
+                <div className="wks-toggle-row">
                   <div>
-                    <p className="dash-toggle-card-title">Widget live</p>
-                    <p className="dash-toggle-card-sub">
+                    <p className="wks-toggle-title">Widget live</p>
+                    <p className="wks-toggle-sub">
                       Pause to block new chats while the script stays installed.
                     </p>
                   </div>

@@ -43,7 +43,7 @@ export function WidgetCreateForm({
   } = form;
 
   return (
-    <form className="dash-widget-create-form" onSubmit={handleSubmit(onSubmit)}>
+    <form className="wks-create-form" onSubmit={handleSubmit(onSubmit)}>
       <div className="dash-field">
         <label htmlFor="widget-name">Widget name</label>
         <input

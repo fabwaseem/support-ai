@@ -1,8 +1,8 @@
 "use client";
 
 import { use } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { WidgetAnalytics } from "@/components/dashboard/analytics/widget-analytics";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Widget } from "@/types";
 
@@ -13,19 +13,13 @@ export default function WidgetAnalyticsPage({
 }) {
   const { widgetId } = use(params);
 
-  const { data: widget, isLoading } = useQuery<Widget>({
+  const { data: widget } = useQuery<Widget>({
     queryKey: ["widget", widgetId],
     queryFn: async () =>
       (await api.get<Widget>(`/v1/widgets/${widgetId}`)).data,
   });
 
-  if (isLoading || !widget) {
-    return (
-      <div className="dash-loading-screen">
-        <div className="dash-loading-spinner" />
-      </div>
-    );
-  }
+  if (!widget) return null;
 
   return (
     <WidgetAnalytics

@@ -52,6 +52,9 @@ export type Widget = {
 
   allowedOrigins: string[];
 
+  installSiteUrl: string | null;
+  installVerifiedAt: string | null;
+
   createdAt: string;
   updatedAt: string;
 };

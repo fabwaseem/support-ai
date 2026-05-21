@@ -37,6 +37,8 @@ type WidgetRow = {
   ragEnabled: boolean;
   ragTopK: number;
   allowedOrigins: string[];
+  installSiteUrl: string | null;
+  installVerifiedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -164,17 +166,48 @@ export class WidgetsService {
         signal: AbortSignal.timeout(8000),
       });
       const html = await res.text();
-      const installed =
-        html.includes('widget.js') &&
-        html.includes(`data-widget-id="${widget.publicKey}"`);
+      const installed = this.htmlContainsWidgetScript(
+        html,
+        widget.publicKey,
+      );
+      const finalUrl = res.url;
+      const verifiedAt = installed ? new Date() : null;
+
+      await this.prisma.widget.update({
+        where: { id },
+        data: {
+          installSiteUrl: finalUrl,
+          installVerifiedAt: verifiedAt,
+        },
+      });
+
       return {
         installed,
-        finalUrl: res.url,
+        finalUrl,
         statusCode: res.status,
+        installSiteUrl: finalUrl,
+        installVerifiedAt: verifiedAt?.toISOString() ?? null,
+        error: installed
+          ? undefined
+          : ('SCRIPT_NOT_FOUND' as const),
       };
     } catch {
-      return { installed: false, error: 'FETCH_FAILED' as const };
+      return {
+        installed: false,
+        error: 'FETCH_FAILED' as const,
+        installSiteUrl: null,
+        installVerifiedAt: null,
+      };
     }
+  }
+
+  private htmlContainsWidgetScript(html: string, publicKey: string): boolean {
+    if (!html.includes('widget.js')) return false;
+    const escaped = publicKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(
+      `data-widget-id=["']${escaped}["']`,
+      'i',
+    ).test(html);
   }
 
   private async assertCompanyOwned(ownerId: string, companyId: string) {
@@ -233,6 +266,8 @@ export class WidgetsService {
       ragEnabled: widget.ragEnabled,
       ragTopK: widget.ragTopK,
       allowedOrigins: widget.allowedOrigins,
+      installSiteUrl: widget.installSiteUrl,
+      installVerifiedAt: widget.installVerifiedAt?.toISOString() ?? null,
       createdAt: widget.createdAt,
       updatedAt: widget.updatedAt,
     };

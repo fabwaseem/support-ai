@@ -1,15 +1,18 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  ChevronLeft,
   Code,
   MessagesSquare,
   Palette,
   Sparkles,
 } from "@/lib/icons";
+import { WidgetStatusPill } from "./widget-ui";
 
 const LINKS = [
   { suffix: "", label: "Overview", icon: Sparkles, exact: true },
@@ -22,32 +25,41 @@ const LINKS = [
 export function WidgetSubnav({
   widgetId,
   widgetName,
+  brandColor,
   isActive,
 }: {
   widgetId: string;
   widgetName: string;
+  brandColor: string;
   isActive: boolean;
 }) {
   const pathname = usePathname();
   const base = `/dashboard/widgets/${widgetId}`;
 
   return (
-    <div className="dash-widget-subnav-wrap">
-      <div className="dash-widget-subnav-head">
-        <Link href={"/dashboard/widgets" as Route} className="dash-widget-back">
-          ← All widgets
+    <header className="wks-header">
+      <div className="wks-header-top">
+        <Link href={"/dashboard/widgets" as Route} className="wks-back">
+          <ChevronLeft size={16} strokeWidth={2.5} />
+          Widgets
         </Link>
-        <div className="dash-widget-subnav-title-row">
-          <h2 className="dash-widget-subnav-title">{widgetName}</h2>
-          <span
-            className="dash-widget-status-pill"
-            data-active={isActive ? "true" : "false"}
-          >
-            {isActive ? "Live" : "Paused"}
-          </span>
+      </div>
+      <div className="wks-header-main">
+        <span
+          className="wks-header-swatch"
+          style={{ background: brandColor }}
+          aria-hidden
+        />
+        <div className="wks-header-meta">
+          <h1 className="wks-header-title">{widgetName}</h1>
+          <WidgetStatusPill active={isActive} />
         </div>
       </div>
-      <nav className="dash-widget-subnav" aria-label="Widget sections">
+      <nav
+        className="wks-tabs"
+        aria-label="Widget sections"
+        style={{ "--wks-accent": brandColor } as CSSProperties}
+      >
         {LINKS.map((link) => {
           const { suffix, label, icon: Icon } = link;
           const href = `${base}${suffix}` as Route;
@@ -59,15 +71,18 @@ export function WidgetSubnav({
             <Link
               key={suffix}
               href={href}
-              className="dash-widget-subnav-link"
+              className="wks-tab"
               data-active={active ? "true" : "false"}
+              aria-current={active ? "page" : undefined}
             >
-              <Icon size={16} strokeWidth={2} />
-              {label}
+              <span className="wks-tab-icon" aria-hidden>
+                <Icon size={15} strokeWidth={2.25} />
+              </span>
+              <span className="wks-tab-label">{label}</span>
             </Link>
           );
         })}
       </nav>
-    </div>
+    </header>
   );
 }

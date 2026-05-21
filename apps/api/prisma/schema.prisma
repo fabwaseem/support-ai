@@ -159,6 +159,9 @@ model Widget {
 
   allowedOrigins String[] @default([])
 
+  installSiteUrl      String?
+  installVerifiedAt   DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -43,18 +43,18 @@ export function CreateWidgetModal({
   }
 
   return createPortal(
-    <div className="dash-modal-root">
-      <div className="dash-modal-backdrop" onClick={onClose} aria-hidden />
+    <div className="wks-modal-root">
+      <div className="wks-modal-backdrop" onClick={onClose} aria-hidden />
       <div
-        className="dash-modal dash-modal-lg"
+        className="wks-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-widget-title"
       >
-        <div className="dash-modal-header">
+        <div className="wks-modal-header">
           <div>
             <h2 id="create-widget-title">Create widget</h2>
-            <p>Set up your chat widget — customize everything after.</p>
+            <p>Name it, pick a color, then fine-tune appearance and AI on the next screen.</p>
           </div>
           <button
             type="button"
@@ -65,10 +65,12 @@ export function CreateWidgetModal({
             <X size={18} />
           </button>
         </div>
-        <WidgetCreateForm
-          submitLabel={submitting ? "Creating…" : "Create widget"}
-          onSubmit={handleCreate}
-        />
+        <div className="wks-modal-body">
+          <WidgetCreateForm
+            submitLabel={submitting ? "Creating…" : "Create widget"}
+            onSubmit={handleCreate}
+          />
+        </div>
       </div>
     </div>,
     document.body,
