@@ -606,26 +606,6 @@ export function buildStyles(
   box-shadow: 0 4px 14px color-mix(in srgb, var(--sai-brand-dark) 25%, transparent);
 }
 
-.status-pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--sai-fg-muted);
-  padding: 12px 0 8px;
-}
-.status-pill .av {
-  width: 24px;
-  height: 24px;
-  border-radius: 8px;
-  background: var(--sai-brand-soft);
-  color: var(--sai-brand-dark);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .attachments { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .attachments img {
   max-width: 100%;

@@ -1,9 +1,10 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   AIModel as PrismaAIModel,
@@ -21,6 +22,10 @@ import type { ChatMessage } from '../openai/types';
 import type { AttachmentRefDto } from './dto/attachment-ref.dto';
 import type { ChatMessageDto } from './dto/chat-message.dto';
 import type { PresignUploadDto } from './dto/presign-upload.dto';
+import type { InitVisitorSessionDto } from './dto/init-visitor-session.dto';
+import { VisitorTokenService } from './visitor-token.service';
+
+const VISITOR_TOKEN_TTL_SEC = 400 * 24 * 60 * 60;
 
 type ResolvedWidget = {
   id: string;
@@ -48,7 +53,33 @@ export class ChatService {
     private readonly storage: StorageService,
     private readonly documents: DocumentExtractorService,
     private readonly rag: RagService,
+    private readonly visitorTokens: VisitorTokenService,
   ) {}
+
+  async initVisitorSession(
+    dto: InitVisitorSessionDto,
+    userAgent: string | null,
+  ) {
+    const widget = await this.loadActiveWidget(dto.widgetPublicKey);
+
+    if (dto.visitorToken?.trim()) {
+      try {
+        const { visitorId } = this.visitorTokens.verify(
+          dto.visitorToken.trim(),
+          dto.widgetPublicKey,
+        );
+        await this.upsertVisitor(widget.id, visitorId, userAgent);
+        return this.issueSession(dto.widgetPublicKey, visitorId);
+      } catch (err) {
+        if (!(err instanceof UnauthorizedException)) throw err;
+        // Expired or invalid token — issue a new visitor session.
+      }
+    }
+
+    const visitorId = randomUUID();
+    await this.upsertVisitor(widget.id, visitorId, userAgent);
+    return this.issueSession(dto.widgetPublicKey, visitorId);
+  }
 
   async getWidgetConfig(publicKey: string) {
     const widget = await this.prisma.widget.findUnique({
@@ -67,10 +98,16 @@ export class ChatService {
         company: { select: { name: true } },
       },
     });
-    if (!widget || !widget.isActive) {
+    if (!widget) {
       throw new NotFoundException({
         code: 'WIDGET_NOT_FOUND',
-        message: 'Widget not found or inactive',
+        message: 'Widget not found',
+      });
+    }
+    if (!widget.isActive) {
+      throw new ForbiddenException({
+        code: 'WIDGET_INACTIVE',
+        message: 'Widget is not active',
       });
     }
     return {
@@ -90,6 +127,7 @@ export class ChatService {
   async presignUpload(
     dto: PresignUploadDto,
     origin: string | null,
+    visitorToken: string | null,
   ): Promise<{
     uploadUrl: string;
     storageKey: string;
@@ -101,10 +139,14 @@ export class ChatService {
   }> {
     const widget = await this.loadActiveWidget(dto.widgetPublicKey);
     this.assertOrigin(widget, origin);
+    const visitorId = await this.resolveVisitorId(
+      dto.widgetPublicKey,
+      visitorToken,
+    );
     await this.assertConversationAccess(
       widget.id,
       dto.conversationId,
-      dto.sessionId,
+      visitorId,
     );
 
     const result = await this.storage.createPresignedUpload({
@@ -121,6 +163,7 @@ export class ChatService {
     dto: ChatMessageDto,
     origin: string | null,
     userAgent: string | null,
+    visitorToken: string | null,
   ) {
     const text = dto.message?.trim() ?? '';
     const attachments = dto.attachments ?? [];
@@ -134,10 +177,15 @@ export class ChatService {
     const widget = await this.loadActiveWidget(dto.widgetPublicKey);
     this.assertOrigin(widget, origin);
 
+    const visitorId = await this.resolveVisitorId(
+      dto.widgetPublicKey,
+      visitorToken,
+    );
+
     const conversation = await this.assertConversationAccess(
       widget.id,
       dto.conversationId,
-      dto.sessionId,
+      visitorId,
     );
 
     for (const file of attachments) {
@@ -229,7 +277,7 @@ export class ChatService {
       messages,
       temperature: widget.temperature,
       maxTokens: widget.maxTokens,
-      userId: this.hashSession(dto.sessionId),
+      userId: this.hashSession(visitorId),
     });
 
     const saved = await this.prisma.message.create({
@@ -259,7 +307,11 @@ export class ChatService {
     };
   }
 
-  async listConversations(publicKey: string, visitorId: string) {
+  async listConversations(
+    publicKey: string,
+    visitorToken: string | null,
+  ) {
+    const visitorId = await this.resolveVisitorId(publicKey, visitorToken);
     const widget = await this.prisma.widget.findUnique({
       where: { publicKey },
       select: { id: true, isActive: true, botName: true, botAvatarUrl: true },
@@ -304,12 +356,13 @@ export class ChatService {
 
   async createConversation(
     publicKey: string,
-    visitorId: string,
     origin: string | null,
     userAgent: string | null,
+    visitorToken: string | null,
   ) {
     const widget = await this.loadActiveWidget(publicKey);
     this.assertOrigin(widget, origin);
+    const visitorId = await this.resolveVisitorId(publicKey, visitorToken);
 
     const conversation = await this.prisma.conversation.create({
       data: {
@@ -330,8 +383,9 @@ export class ChatService {
   async getConversation(
     publicKey: string,
     conversationId: string,
-    visitorId: string,
+    visitorToken: string | null,
   ) {
+    const visitorId = await this.resolveVisitorId(publicKey, visitorToken);
     const widget = await this.prisma.widget.findUnique({
       where: { publicKey },
       select: { id: true, isActive: true },
@@ -373,7 +427,7 @@ export class ChatService {
   async exportTranscript(
     publicKey: string,
     conversationId: string,
-    visitorId: string,
+    visitorToken: string | null,
   ): Promise<{ body: string; filename: string }> {
     const widget = await this.prisma.widget.findUnique({
       where: { publicKey },
@@ -385,6 +439,8 @@ export class ChatService {
         message: 'Widget not found',
       });
     }
+
+    const visitorId = await this.resolveVisitorId(publicKey, visitorToken);
 
     const conversation = await this.assertConversationAccess(
       widget.id,
@@ -427,14 +483,60 @@ export class ChatService {
     };
   }
 
-  /** @deprecated Use getConversation — kept for older widget bundles. */
-  async getSession(publicKey: string, sessionId: string) {
-    const listed = await this.listConversations(publicKey, sessionId);
-    const latest = listed.conversations[0];
-    if (!latest) {
-      return { sessionId, messages: [] };
+  private issueSession(publicKey: string, visitorId: string) {
+    return {
+      visitorId,
+      visitorToken: this.visitorTokens.sign(publicKey, visitorId),
+      expiresIn: VISITOR_TOKEN_TTL_SEC,
+    };
+  }
+
+  private async upsertVisitor(
+    widgetId: string,
+    visitorId: string,
+    userAgent: string | null,
+  ) {
+    await this.prisma.widgetVisitor.upsert({
+      where: { id: visitorId },
+      create: {
+        id: visitorId,
+        widgetId,
+        userAgent,
+      },
+      update: {
+        lastSeenAt: new Date(),
+        ...(userAgent ? { userAgent } : {}),
+      },
+    });
+  }
+
+  private async resolveVisitorId(
+    publicKey: string,
+    visitorToken: string | null | undefined,
+  ): Promise<string> {
+    if (!visitorToken?.trim()) {
+      throw new UnauthorizedException({
+        code: 'VISITOR_TOKEN_REQUIRED',
+        message: 'Missing or invalid visitor token',
+      });
     }
-    return this.getConversation(publicKey, latest.id, sessionId);
+
+    const { visitorId } = this.visitorTokens.verify(
+      visitorToken.trim(),
+      publicKey,
+    );
+    const widget = await this.prisma.widget.findUnique({
+      where: { publicKey },
+      select: { id: true, isActive: true },
+    });
+    if (!widget?.isActive) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+    await this.upsertVisitor(widget.id, visitorId, null);
+    return visitorId;
   }
 
   private formatTranscriptTimestamp(date: Date): string {

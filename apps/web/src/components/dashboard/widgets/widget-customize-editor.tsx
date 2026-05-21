@@ -104,11 +104,28 @@ export function WidgetCustomizeEditor({
     setTesting(true);
     setTestReply(null);
     try {
-      const { data } = await api.post<{ content: string }>("/v1/chat/message", {
+      const { data: session } = await api.post<{
+        visitorToken: string;
+      }>("/v1/chat/visitor/session", {
         widgetPublicKey: widget.publicKey,
-        sessionId: `dashboard-test-${widget.id}`,
-        message: "Send me a one-sentence test reply confirming you work.",
       });
+      const visitorHeaders = {
+        "X-Visitor-Token": session.visitorToken,
+      };
+      const { data: conv } = await api.post<{ conversationId: string }>(
+        "/v1/chat/conversations",
+        { widgetPublicKey: widget.publicKey },
+        { headers: visitorHeaders },
+      );
+      const { data } = await api.post<{ content: string }>(
+        "/v1/chat/message",
+        {
+          widgetPublicKey: widget.publicKey,
+          conversationId: conv.conversationId,
+          message: "Send me a one-sentence test reply confirming you work.",
+        },
+        { headers: visitorHeaders },
+      );
       setTestReply(data.content);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Test failed");

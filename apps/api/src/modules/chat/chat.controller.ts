@@ -5,7 +5,6 @@ import {
   Headers,
   Param,
   Post,
-  Query,
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
@@ -15,6 +14,7 @@ import { WidgetThrottleGuard } from '../../common/guards/widget-throttle.guard';
 import { ChatService } from './chat.service';
 import { ChatMessageDto } from './dto/chat-message.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
+import { InitVisitorSessionDto } from './dto/init-visitor-session.dto';
 import { PresignUploadDto } from './dto/presign-upload.dto';
 
 @ApiTags('chat')
@@ -28,12 +28,20 @@ export class ChatController {
     return this.chat.getWidgetConfig(publicKey);
   }
 
-  @Get('visitor/:publicKey/:sessionId/conversations')
+  @Post('visitor/session')
+  initVisitorSession(
+    @Body() dto: InitVisitorSessionDto,
+    @Headers('user-agent') userAgent: string | undefined,
+  ) {
+    return this.chat.initVisitorSession(dto, userAgent ?? null);
+  }
+
+  @Get('visitor/:publicKey/conversations')
   listConversations(
     @Param('publicKey') publicKey: string,
-    @Param('sessionId') sessionId: string,
+    @Headers('x-visitor-token') visitorToken: string | undefined,
   ) {
-    return this.chat.listConversations(publicKey, sessionId);
+    return this.chat.listConversations(publicKey, visitorToken ?? null);
   }
 
   @Post('conversations')
@@ -41,12 +49,13 @@ export class ChatController {
     @Body() dto: CreateConversationDto,
     @Headers('origin') origin: string | undefined,
     @Headers('user-agent') userAgent: string | undefined,
+    @Headers('x-visitor-token') visitorToken: string | undefined,
   ) {
     return this.chat.createConversation(
       dto.widgetPublicKey,
-      dto.sessionId,
       origin ?? null,
       userAgent ?? null,
+      visitorToken ?? null,
     );
   }
 
@@ -54,24 +63,30 @@ export class ChatController {
   getConversation(
     @Param('publicKey') publicKey: string,
     @Param('conversationId') conversationId: string,
-    @Query('sessionId') sessionId: string,
+    @Headers('x-visitor-token') visitorToken: string | undefined,
   ) {
-    return this.chat.getConversation(publicKey, conversationId, sessionId);
+    return this.chat.getConversation(
+      publicKey,
+      conversationId,
+      visitorToken ?? null,
+    );
   }
 
   @Get('conversation/:publicKey/:conversationId/transcript')
   downloadTranscript(
     @Param('publicKey') publicKey: string,
     @Param('conversationId') conversationId: string,
-    @Query('sessionId') sessionId: string,
+    @Headers('x-visitor-token') visitorToken: string | undefined,
   ): Promise<StreamableFile> {
-    return this.chat.exportTranscript(publicKey, conversationId, sessionId).then(
-      ({ body, filename }) =>
-        new StreamableFile(Buffer.from(body, 'utf-8'), {
-          type: 'text/plain; charset=utf-8',
-          disposition: `attachment; filename="${filename}"`,
-        }),
-    );
+    return this.chat
+      .exportTranscript(publicKey, conversationId, visitorToken ?? null)
+      .then(
+        ({ body, filename }) =>
+          new StreamableFile(Buffer.from(body, 'utf-8'), {
+            type: 'text/plain; charset=utf-8',
+            disposition: `attachment; filename="${filename}"`,
+          }),
+      );
   }
 
   @Post('upload/presign')
@@ -79,8 +94,9 @@ export class ChatController {
   presignUpload(
     @Body() dto: PresignUploadDto,
     @Headers('origin') origin: string | undefined,
+    @Headers('x-visitor-token') visitorToken: string | undefined,
   ) {
-    return this.chat.presignUpload(dto, origin ?? null);
+    return this.chat.presignUpload(dto, origin ?? null, visitorToken ?? null);
   }
 
   @Post('message')
@@ -89,15 +105,13 @@ export class ChatController {
     @Body() dto: ChatMessageDto,
     @Headers('origin') origin: string | undefined,
     @Headers('user-agent') userAgent: string | undefined,
+    @Headers('x-visitor-token') visitorToken: string | undefined,
   ) {
-    return this.chat.sendMessage(dto, origin ?? null, userAgent ?? null);
-  }
-
-  @Get('session/:publicKey/:sessionId')
-  getSession(
-    @Param('publicKey') publicKey: string,
-    @Param('sessionId') sessionId: string,
-  ) {
-    return this.chat.getSession(publicKey, sessionId);
+    return this.chat.sendMessage(
+      dto,
+      origin ?? null,
+      userAgent ?? null,
+      visitorToken ?? null,
+    );
   }
 }

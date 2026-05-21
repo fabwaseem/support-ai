@@ -5,11 +5,12 @@ import { StorageModule } from '../storage/storage.module';
 import { PublicCorsMiddleware } from '../../common/middleware/public-cors.middleware';
 import { ChatController } from './chat.controller';
 import { ChatService } from './chat.service';
+import { VisitorTokenService } from './visitor-token.service';
 
 @Module({
   imports: [OpenAIModule, StorageModule, RagModule],
   controllers: [ChatController],
-  providers: [ChatService],
+  providers: [ChatService, VisitorTokenService],
 })
 export class ChatModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

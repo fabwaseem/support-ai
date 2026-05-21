@@ -1,26 +1,21 @@
-const VISITOR_KEY = "support-ai:visitor";
+const VISITOR_TOKEN_KEY = "support-ai:visitor-token";
 const OPEN_KEY = "support-ai:open";
 
-function uuid(): string {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
+export function getVisitorToken(publicKey: string): string | null {
+  const key = `${VISITOR_TOKEN_KEY}:${publicKey}`;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
   }
-  return `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function getVisitorId(publicKey: string): string {
-  const key = `${VISITOR_KEY}:${publicKey}`;
+export function setVisitorToken(publicKey: string, token: string): void {
+  const key = `${VISITOR_TOKEN_KEY}:${publicKey}`;
   try {
-    const existing = localStorage.getItem(key);
-    if (existing) return existing;
-    const fresh = uuid();
-    localStorage.setItem(key, fresh);
-    return fresh;
+    localStorage.setItem(key, token);
   } catch {
-    return uuid();
+    // ignore
   }
 }
 

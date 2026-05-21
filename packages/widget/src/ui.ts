@@ -3,13 +3,14 @@ import {
   downloadTranscript,
   fetchConfig,
   fetchConversation,
+  initVisitorSession,
   listConversations,
   postMessage,
   uploadAttachment,
 } from "./api";
 import { applyIcons, fillIcon, icon } from "./icons";
 import { renderInline } from "./markdown";
-import { formatRelativeTime, getOpenState, getVisitorId, setOpenState } from "./state";
+import { formatRelativeTime, getOpenState, setOpenState } from "./state";
 import { sanitizeCustomCss } from "./custom-css";
 import { fontStack, googleFontUrl, normalizeFontFamily } from "./fonts";
 import { buildStyles } from "./styles";
@@ -50,7 +51,6 @@ type Refs = {
   chatTitle: HTMLHeadingElement;
   chatSubtitle: HTMLParagraphElement;
   chatAvatar: HTMLDivElement;
-  statusPill: HTMLDivElement;
   promoText: HTMLParagraphElement;
   menuWrap: HTMLDivElement;
   menuToggle: HTMLButtonElement;
@@ -122,7 +122,7 @@ export function mount(
   applyIcons(shadow);
   styleEl.textContent = buildStyles("#0066FF");
 
-  const visitorId = getVisitorId(publicKey);
+  let visitorToken: string | null = null;
 
   let config: WidgetConfig | null = null;
   let screen: Screen = "home";
@@ -183,7 +183,8 @@ export function mount(
     }
     clearError();
     try {
-      await downloadTranscript(publicKey, visitorId, activeConversationId);
+      if (!visitorToken) return;
+      await downloadTranscript(publicKey, visitorToken, activeConversationId);
     } catch (err) {
       showError(
         friendlyError(err instanceof Error ? err.message : "REQUEST_FAILED"),
@@ -336,9 +337,9 @@ export function mount(
   }
 
   async function refreshConversations(): Promise<void> {
-    if (!config) return;
+    if (!config || !visitorToken) return;
     try {
-      conversations = await listConversations(publicKey, visitorId);
+      conversations = await listConversations(publicKey, visitorToken);
       renderConversationList();
     } catch {
       conversations = [];
@@ -388,7 +389,6 @@ export function mount(
     chatBackScreen = from;
     clearError();
     refs.chatMessages.replaceChildren();
-    refs.statusPill.style.display = "none";
 
     if (config.welcomeMessage) appendWelcomeToChat();
 
@@ -405,13 +405,13 @@ export function mount(
     activeConversationId = conversationId;
     chatBackScreen = back;
     refs.chatMessages.replaceChildren();
-    refs.statusPill.style.display = "none";
     clearError();
 
     try {
+      if (!visitorToken) return;
       const messages = await fetchConversation(
         publicKey,
-        visitorId,
+        visitorToken,
         conversationId,
       );
       if (messages.length === 0 && config.welcomeMessage) {
@@ -431,7 +431,8 @@ export function mount(
   async function ensureConversation(): Promise<string | null> {
     if (activeConversationId) return activeConversationId;
     try {
-      const id = await createConversation(publicKey, visitorId);
+      if (!visitorToken) return null;
+      const id = await createConversation(publicKey, visitorToken);
       activeConversationId = id;
       updateMenuDownloadState();
       return id;
@@ -544,16 +545,8 @@ export function mount(
     return row;
   }
 
-  function showWaitingStatus(): void {
-    refs.statusPill.style.display = "flex";
-    if (!refs.chatMessages.contains(refs.statusPill)) {
-      refs.chatMessages.appendChild(refs.statusPill);
-    }
-    scrollChat(true);
-  }
-
   async function send(): Promise<void> {
-    if (!config || sending) return;
+    if (!config || sending || !visitorToken) return;
     const text = refs.input.value.trim();
     const files = [...pendingFiles];
     if (!text && files.length === 0) return;
@@ -584,16 +577,15 @@ export function mount(
     try {
       const uploaded = await Promise.all(
         savedFiles.map((file) =>
-          uploadAttachment(publicKey, visitorId, convId, file),
+          uploadAttachment(publicKey, visitorToken!, convId, file),
         ),
       );
-      const reply = await postMessage(publicKey, visitorId, convId, {
+      const reply = await postMessage(publicKey, visitorToken!, convId, {
         message: savedText || undefined,
         attachments: uploaded,
       });
       typingRow.remove();
       renderMessage(reply);
-      showWaitingStatus();
       void refreshConversations();
     } catch (err) {
       typingRow.remove();
@@ -704,8 +696,26 @@ export function mount(
   });
   void (async () => {
     try {
+      if (preview && options?.initialConfig) {
+        applyConfig({
+          ...options.initialConfig,
+          fontFamily: options.initialConfig.fontFamily ?? "inter",
+          customCss: options.initialConfig.customCss ?? "",
+        });
+        if (options.startOpen !== false) setOpen(true);
+        updateSendState();
+        return;
+      }
+
+      const session = await initVisitorSession(publicKey);
+      visitorToken = session.visitorToken;
+
       if (options?.initialConfig) {
-        applyConfig(options.initialConfig);
+        applyConfig({
+          ...options.initialConfig,
+          fontFamily: options.initialConfig.fontFamily ?? "inter",
+          customCss: options.initialConfig.customCss ?? "",
+        });
       } else {
         const cfg = await fetchConfig(publicKey);
         applyConfig(cfg);
@@ -719,6 +729,13 @@ export function mount(
       updateSendState();
     } catch (err) {
       const code = err instanceof Error ? err.message : "WIDGET_NOT_FOUND";
+      if (
+        !preview &&
+        (code === "WIDGET_INACTIVE" || code === "WIDGET_NOT_FOUND")
+      ) {
+        host.remove();
+        return;
+      }
       showError(friendlyError(code));
       refs.input.disabled = true;
     }
@@ -824,10 +841,6 @@ function buildShell(shadow: ShadowRoot): Refs {
           <button type="button" data-retry>Retry</button>
         </div>
         <div id="sai-chat-messages" class="chat-messages sai-chat-messages" role="log" aria-live="polite"></div>
-        <div id="sai-chat-status" class="status-pill sai-status-pill" style="display:none">
-          <div class="av sai-avatar"></div>
-          <span>Waiting for a reply</span>
-        </div>
         <div id="sai-chat-pending" class="pending sai-pending" data-visible="false"></div>
         <div id="sai-chat-composer" class="composer sai-composer">
           <div class="composer-box sai-composer-box">
@@ -897,7 +910,6 @@ function buildShell(shadow: ShadowRoot): Refs {
     chatTitle: panel.querySelector(".chat-header-title") as HTMLHeadingElement,
     chatSubtitle: panel.querySelector(".chat-header-sub") as HTMLParagraphElement,
     chatAvatar: panel.querySelector(".chat-header-av") as HTMLDivElement,
-    statusPill: panel.querySelector(".status-pill") as HTMLDivElement,
     promoText,
     menuWrap: panel.querySelector(".header-menu-wrap") as HTMLDivElement,
     menuToggle: panel.querySelector("[data-menu-toggle]") as HTMLButtonElement,

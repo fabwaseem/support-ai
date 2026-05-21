@@ -165,9 +165,23 @@ model Widget {
   company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
   conversations      Conversation[]
   knowledgeDocuments KnowledgeDocument[]
+  visitors           WidgetVisitor[]
 
   @@index([companyId])
   @@map("widgets")
+}
+
+model WidgetVisitor {
+  id         String   @id
+  widgetId   String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @updatedAt
+  userAgent  String?
+
+  widget Widget @relation(fields: [widgetId], references: [id], onDelete: Cascade)
+
+  @@index([widgetId])
+  @@map("widget_visitors")
 }
 
 model Conversation {

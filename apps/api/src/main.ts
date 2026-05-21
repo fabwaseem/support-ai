@@ -36,7 +36,10 @@ async function bootstrap() {
     if (isPublicChat) {
       res.setHeader('Access-Control-Allow-Origin', '*');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, X-Visitor-Token, x-visitor-token',
+      );
     } else {
       const origin = req.headers.origin;
       if (typeof origin === 'string' && webOrigins.includes(origin)) {

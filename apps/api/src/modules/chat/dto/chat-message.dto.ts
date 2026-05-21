@@ -17,10 +17,6 @@ export class ChatMessageDto {
 
   @IsString()
   @MinLength(1)
-  sessionId!: string;
-
-  @IsString()
-  @MinLength(1)
   conversationId!: string;
 
   @IsOptional()

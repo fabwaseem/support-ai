@@ -1,4 +1,5 @@
 import { getApiUrl } from "./config";
+import { getVisitorToken, setVisitorToken } from "./state";
 import type {
   ApiError,
   AttachmentRef,
@@ -11,6 +12,12 @@ import type {
 const NO_CACHE: RequestInit = {
   cache: "no-store",
   credentials: "omit",
+};
+
+export type VisitorSession = {
+  visitorId: string;
+  visitorToken: string;
+  expiresIn: number;
 };
 
 function apiBase(): string {
@@ -31,6 +38,35 @@ async function parseError(res: Response): Promise<string> {
   return body.code ?? "REQUEST_FAILED";
 }
 
+function visitorHeaders(visitorToken: string): HeadersInit {
+  return {
+    "Content-Type": "application/json",
+    "X-Visitor-Token": visitorToken,
+  };
+}
+
+export async function initVisitorSession(
+  publicKey: string,
+): Promise<VisitorSession> {
+  const existingToken = getVisitorToken(publicKey);
+
+  const res = await fetch(`${apiBase()}/v1/chat/visitor/session`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "omit",
+    body: JSON.stringify({
+      widgetPublicKey: publicKey,
+      ...(existingToken ? { visitorToken: existingToken } : {}),
+    }),
+  });
+
+  if (!res.ok) throw new Error(await parseError(res));
+
+  const data = (await res.json()) as VisitorSession;
+  setVisitorToken(publicKey, data.visitorToken);
+  return data;
+}
+
 export async function fetchConfig(publicKey: string): Promise<WidgetConfig> {
   const res = await fetch(
     `${apiBase()}/v1/chat/widget/${encodeURIComponent(publicKey)}`,
@@ -42,11 +78,14 @@ export async function fetchConfig(publicKey: string): Promise<WidgetConfig> {
 
 export async function listConversations(
   publicKey: string,
-  visitorId: string,
+  visitorToken: string,
 ): Promise<ConversationSummary[]> {
   const res = await fetch(
-    `${apiBase()}/v1/chat/visitor/${encodeURIComponent(publicKey)}/${encodeURIComponent(visitorId)}/conversations`,
-    NO_CACHE,
+    `${apiBase()}/v1/chat/visitor/${encodeURIComponent(publicKey)}/conversations`,
+    {
+      ...NO_CACHE,
+      headers: visitorHeaders(visitorToken),
+    },
   );
   if (!res.ok) throw new Error(await parseError(res));
   const data = (await res.json()) as { conversations: ConversationSummary[] };
@@ -55,15 +94,14 @@ export async function listConversations(
 
 export async function createConversation(
   publicKey: string,
-  visitorId: string,
+  visitorToken: string,
 ): Promise<string> {
   const res = await fetch(`${apiBase()}/v1/chat/conversations`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: visitorHeaders(visitorToken),
     credentials: "omit",
     body: JSON.stringify({
       widgetPublicKey: publicKey,
-      sessionId: visitorId,
     }),
   });
   if (!res.ok) throw new Error(await parseError(res));
@@ -73,14 +111,16 @@ export async function createConversation(
 
 export async function fetchConversation(
   publicKey: string,
-  visitorId: string,
+  visitorToken: string,
   conversationId: string,
 ): Promise<ChatMessage[]> {
   const url = new URL(
     `${apiBase()}/v1/chat/conversation/${encodeURIComponent(publicKey)}/${encodeURIComponent(conversationId)}`,
   );
-  url.searchParams.set("sessionId", visitorId);
-  const res = await fetch(url.toString(), NO_CACHE);
+  const res = await fetch(url.toString(), {
+    ...NO_CACHE,
+    headers: visitorHeaders(visitorToken),
+  });
   if (!res.ok) throw new Error(await parseError(res));
   const data = (await res.json()) as { messages: ChatMessage[] };
   return data.messages ?? [];
@@ -88,17 +128,16 @@ export async function fetchConversation(
 
 export async function presignUpload(
   publicKey: string,
-  visitorId: string,
+  visitorToken: string,
   conversationId: string,
   file: File,
 ): Promise<PresignUploadResult> {
   const res = await fetch(`${apiBase()}/v1/chat/upload/presign`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: visitorHeaders(visitorToken),
     credentials: "omit",
     body: JSON.stringify({
       widgetPublicKey: publicKey,
-      sessionId: visitorId,
       conversationId,
       fileName: file.name,
       mimeType: file.type || "application/octet-stream",
@@ -126,13 +165,13 @@ export async function uploadToStorage(
 
 export async function uploadAttachment(
   publicKey: string,
-  visitorId: string,
+  visitorToken: string,
   conversationId: string,
   file: File,
 ): Promise<AttachmentRef> {
   const presign = await presignUpload(
     publicKey,
-    visitorId,
+    visitorToken,
     conversationId,
     file,
   );
@@ -147,14 +186,16 @@ export async function uploadAttachment(
 
 export async function downloadTranscript(
   publicKey: string,
-  visitorId: string,
+  visitorToken: string,
   conversationId: string,
 ): Promise<void> {
   const url = new URL(
     `${apiBase()}/v1/chat/conversation/${encodeURIComponent(publicKey)}/${encodeURIComponent(conversationId)}/transcript`,
   );
-  url.searchParams.set("sessionId", visitorId);
-  const res = await fetch(url.toString(), NO_CACHE);
+  const res = await fetch(url.toString(), {
+    ...NO_CACHE,
+    headers: visitorHeaders(visitorToken),
+  });
   if (!res.ok) throw new Error(await parseError(res));
 
   const blob = await res.blob();
@@ -178,17 +219,16 @@ export async function downloadTranscript(
 
 export async function postMessage(
   publicKey: string,
-  visitorId: string,
+  visitorToken: string,
   conversationId: string,
   payload: { message?: string; attachments?: AttachmentRef[] },
 ): Promise<ChatMessage> {
   const res = await fetch(`${apiBase()}/v1/chat/message`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: visitorHeaders(visitorToken),
     credentials: "omit",
     body: JSON.stringify({
       widgetPublicKey: publicKey,
-      sessionId: visitorId,
       conversationId,
       message: payload.message,
       attachments: payload.attachments,

@@ -1,3 +1,4 @@
+import { fetchConfig } from "./api";
 import { mount, mountPreview } from "./ui";
 
 const widgetApi = { mountPreview };
@@ -25,14 +26,26 @@ function readKey(): string | null {
   return tagged?.getAttribute("data-widget-id") ?? null;
 }
 
-function boot(): void {
+async function boot(): Promise<void> {
   const key = readKey();
   if (!key || key === "WIDGET_PUBLIC_KEY_HERE") return;
-  mount(key);
+
+  let config;
+  try {
+    config = await fetchConfig(key);
+  } catch {
+    return;
+  }
+
+  mount(key, { initialConfig: config });
+}
+
+function scheduleBoot(): void {
+  void boot();
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", boot, { once: true });
+  document.addEventListener("DOMContentLoaded", scheduleBoot, { once: true });
 } else {
-  boot();
+  scheduleBoot();
 }
