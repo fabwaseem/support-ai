@@ -4,6 +4,7 @@ export type Company = {
   slug: string;
   websiteUrl: string | null;
   logoUrl: string | null;
+  isSelected: boolean;
   createdAt: string;
   updatedAt: string;
 };

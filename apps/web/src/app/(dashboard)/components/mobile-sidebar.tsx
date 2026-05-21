@@ -47,7 +47,7 @@ export function MobileSidebar({ user }: { user: UserMenuUser }) {
             Dashboard
           </NavLink>
           <NavLink
-            href="/companies"
+            href="/dashboard"
             icon={<Building2 className="size-[18px]" strokeWidth={2} />}
           >
             Companies

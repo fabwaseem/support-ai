@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Bot } from "@/lib/icons";
-import { CompanyFooter } from "./company-footer";
+import { CompanySwitcher } from "./company-switcher";
 import { SidebarNav } from "./sidebar-nav";
 import { UserFooter, type DashUser } from "./user-footer";
 
@@ -15,7 +15,7 @@ export function DashboardSidebar({ user }: { user: DashUser }) {
       </Link>
       <SidebarNav />
       <div className="dash-sidebar-footer">
-        <CompanyFooter />
+        <CompanySwitcher />
         <UserFooter user={user} />
       </div>
     </aside>

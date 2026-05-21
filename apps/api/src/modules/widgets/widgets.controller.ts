@@ -21,21 +21,17 @@ import { WidgetsService } from './widgets.service';
 export class WidgetsController {
   constructor(private readonly widgets: WidgetsService) {}
 
-  @Get('companies/:companyId/widgets')
-  list(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('companyId') companyId: string,
-  ) {
-    return this.widgets.listByCompany(user.id, companyId);
+  @Get('widgets')
+  list(@CurrentUser() user: AuthenticatedUser) {
+    return this.widgets.listForSelected(user.id);
   }
 
-  @Post('companies/:companyId/widgets')
+  @Post('widgets')
   create(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('companyId') companyId: string,
     @Body() dto: CreateWidgetDto,
   ) {
-    return this.widgets.create(user.id, companyId, dto);
+    return this.widgets.createForSelected(user.id, dto);
   }
 
   @Get('widgets/:id')

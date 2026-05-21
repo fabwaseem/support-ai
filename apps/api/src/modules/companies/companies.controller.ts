@@ -24,12 +24,33 @@ export class CompaniesController {
     return this.companies.list(user.id);
   }
 
+  @Get('current')
+  findCurrent(@CurrentUser() user: AuthenticatedUser) {
+    return this.companies.findCurrent(user.id);
+  }
+
   @Post()
   create(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateCompanyDto,
   ) {
     return this.companies.create(user.id, dto);
+  }
+
+  @Post(':id/select')
+  select(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.companies.select(user.id, id);
+  }
+
+  @Patch('current')
+  updateCurrent(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateCompanyDto,
+  ) {
+    return this.companies.updateCurrent(user.id, dto);
   }
 
   @Get(':id')

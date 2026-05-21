@@ -1,11 +1,4 @@
-import Link from "next/link";
-import {
-  Building2,
-  MessagesSquare,
-  Plus,
-  Sparkles,
-  TrendingUp,
-} from "@/lib/icons";
+import { MessagesSquare, Sparkles, TrendingUp } from "@/lib/icons";
 
 function StatCard({
   label,
@@ -53,26 +46,10 @@ export default function DashboardOverviewPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
       <p style={{ fontSize: 14, color: "var(--dash-muted)", margin: 0 }}>
-        Monitor companies, widgets, and customer conversations.
+        Analytics for your selected company.
       </p>
 
       <div className="dash-grid-stats">
-        <StatCard
-          label="Total companies"
-          value="—"
-          icon={<Building2 size={22} color="#6d5efc" strokeWidth={2} />}
-          iconBg="var(--dash-primary-soft)"
-          barColor="var(--dash-primary)"
-          progress={38}
-        />
-        <StatCard
-          label="Active widgets"
-          value="—"
-          icon={<Sparkles size={22} color="#0ea5e9" strokeWidth={2} />}
-          iconBg="rgba(14, 165, 233, 0.12)"
-          barColor="#0ea5e9"
-          progress={55}
-        />
         <StatCard
           label="Conversations"
           value="—"
@@ -80,6 +57,22 @@ export default function DashboardOverviewPage() {
           iconBg="rgba(16, 185, 129, 0.12)"
           barColor="#10b981"
           progress={72}
+        />
+        <StatCard
+          label="Messages"
+          value="—"
+          icon={<MessagesSquare size={22} color="#0ea5e9" strokeWidth={2} />}
+          iconBg="rgba(14, 165, 233, 0.12)"
+          barColor="#0ea5e9"
+          progress={55}
+        />
+        <StatCard
+          label="Resolution rate"
+          value="—"
+          icon={<Sparkles size={22} color="#6d5efc" strokeWidth={2} />}
+          iconBg="var(--dash-primary-soft)"
+          barColor="var(--dash-primary)"
+          progress={38}
         />
       </div>
 
@@ -97,9 +90,9 @@ export default function DashboardOverviewPage() {
             }}
           >
             <div>
-              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Sales report</h2>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Conversation volume</h2>
               <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--dash-muted)" }}>
-                Conversation volume over time
+                Over time for the selected company
               </p>
             </div>
             <span
@@ -128,12 +121,12 @@ export default function DashboardOverviewPage() {
             }}
           >
             <MessagesSquare size={40} strokeWidth={1.5} opacity={0.35} />
-            Chart data appears when you have conversations
+            Analytics will appear here
           </div>
         </div>
 
         <div className="dash-panel" style={{ padding: 22 }}>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Popular categories</h2>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Top topics</h2>
           <div
             style={{
               marginTop: 24,
@@ -164,23 +157,10 @@ export default function DashboardOverviewPage() {
               }}
             >
               <span style={{ fontSize: 18, color: "var(--dash-text)" }}>—</span>
-              Widgets
+              Topics
             </div>
           </div>
         </div>
-      </div>
-
-      <div className="dash-panel" style={{ padding: 22 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Get started</h2>
-        </div>
-        <p style={{ margin: 0, fontSize: 14, color: "var(--dash-muted)", lineHeight: 1.6 }}>
-          Create a company, configure your widget, and embed it on your site.
-        </p>
-        <Link href="/companies/new" className="dash-btn-primary" style={{ marginTop: 20 }}>
-          <Plus size={16} />
-          Create a company
-        </Link>
       </div>
     </div>
   );

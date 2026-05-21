@@ -13,10 +13,10 @@ export class CreateCompanyDto {
   name!: string;
 
   @IsOptional()
-  @IsUrl({ require_protocol: true })
+  @IsUrl({ require_protocol: false, require_tld: false })
   websiteUrl?: string;
 
   @IsOptional()
-  @IsUrl({ require_protocol: true })
+  @IsUrl({ require_protocol: false, require_tld: false })
   logoUrl?: string;
 }

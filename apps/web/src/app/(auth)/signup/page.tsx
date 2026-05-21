@@ -23,7 +23,7 @@ export default function SignupPage() {
     try {
       await signIn.social({
         provider: "google",
-        callbackURL: "/companies/new",
+        callbackURL: "/dashboard",
       });
     } catch (error) {
       setLoading(false);
@@ -39,7 +39,7 @@ export default function SignupPage() {
       name: String(formData.get("name")),
       email: String(formData.get("email")),
       password: String(formData.get("password")),
-      callbackURL: "/companies/new",
+      callbackURL: "/dashboard",
     });
     setLoading(false);
 
@@ -47,7 +47,7 @@ export default function SignupPage() {
       toast.error(error.message ?? "Could not sign you up");
       return;
     }
-    router.push("/companies/new");
+    router.push("/dashboard");
   }
 
   return (

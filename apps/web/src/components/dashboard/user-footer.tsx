@@ -44,10 +44,12 @@ export function UserFooter({
       <button
         ref={btnRef}
         type="button"
-        className="dash-footer-btn"
+        className="dash-user-trigger"
+        data-open={open ? "true" : "false"}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-label="Account menu"
       >
         <span className="dash-footer-avatar">
           {user.image ? (
@@ -68,7 +70,23 @@ export function UserFooter({
         onClose={() => setOpen(false)}
         anchorRef={btnRef}
         placement="top"
+        panelClassName="dash-user-menu"
       >
+        <div className="dash-user-menu-head">
+          <span className="dash-user-menu-avatar">
+            {user.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={user.image} alt="" />
+            ) : (
+              initials(user.name)
+            )}
+          </span>
+          <div className="dash-user-menu-identity">
+            <span className="dash-user-menu-name">{user.name ?? "Account"}</span>
+            <span className="dash-user-menu-email">{user.email ?? "Signed in"}</span>
+          </div>
+        </div>
+        <div className="dash-menu-sep" />
         <button type="button" className="dash-menu-item" disabled>
           <UserIcon size={16} />
           Profile

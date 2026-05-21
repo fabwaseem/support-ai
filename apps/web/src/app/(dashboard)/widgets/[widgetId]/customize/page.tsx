@@ -37,7 +37,7 @@ import type { Widget } from "@/types";
 export default function CustomizeWidgetPage({
   params,
 }: {
-  params: Promise<{ companyId: string; widgetId: string }>;
+  params: Promise<{ widgetId: string }>;
 }) {
   const { widgetId } = use(params);
   const queryClient = useQueryClient();

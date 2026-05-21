@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '../../../generated/client/client';
+import { normalizeWebsiteUrl } from '../../common/utils/normalize-url';
 import { slugify } from '../../common/utils/slugify';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { CreateCompanyDto } from './dto/create-company.dto';
@@ -15,6 +16,7 @@ const publicSelect = {
   slug: true,
   websiteUrl: true,
   logoUrl: true,
+  isSelected: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -24,25 +26,41 @@ export class CompaniesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(ownerId: string) {
-    return this.prisma.company.findMany({
+    let companies = await this.prisma.company.findMany({
       where: { ownerId },
       orderBy: { createdAt: 'desc' },
       select: publicSelect,
     });
+    if (companies.length > 0 && !companies.some((c) => c.isSelected)) {
+      await this.setSelected(ownerId, companies[companies.length - 1]!.id);
+      companies = await this.prisma.company.findMany({
+        where: { ownerId },
+        orderBy: { createdAt: 'desc' },
+        select: publicSelect,
+      });
+    }
+    return companies;
   }
 
   async create(ownerId: string, dto: CreateCompanyDto) {
     const slug = await this.uniqueSlug(slugify(dto.name));
     try {
-      return await this.prisma.company.create({
-        data: {
-          ownerId,
-          name: dto.name,
-          slug,
-          websiteUrl: dto.websiteUrl ?? null,
-          logoUrl: dto.logoUrl ?? null,
-        },
-        select: publicSelect,
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.company.updateMany({
+          where: { ownerId },
+          data: { isSelected: false },
+        });
+        return tx.company.create({
+          data: {
+            ownerId,
+            name: dto.name,
+            slug,
+            websiteUrl: normalizeWebsiteUrl(dto.websiteUrl),
+            logoUrl: normalizeWebsiteUrl(dto.logoUrl),
+            isSelected: true,
+          },
+          select: publicSelect,
+        });
       });
     } catch (error) {
       if (
@@ -56,6 +74,55 @@ export class CompaniesService {
       }
       throw error;
     }
+  }
+
+  async findCurrent(ownerId: string) {
+    let company = await this.prisma.company.findFirst({
+      where: { ownerId, isSelected: true },
+      select: {
+        ...publicSelect,
+        _count: { select: { widgets: true } },
+      },
+    });
+    if (company) return company;
+
+    const fallback = await this.prisma.company.findFirst({
+      where: { ownerId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    if (!fallback) {
+      throw new NotFoundException({
+        code: 'NO_COMPANY',
+        message: 'No company found',
+      });
+    }
+    await this.setSelected(ownerId, fallback.id);
+    company = await this.prisma.company.findFirst({
+      where: { ownerId, isSelected: true },
+      select: {
+        ...publicSelect,
+        _count: { select: { widgets: true } },
+      },
+    });
+    if (!company) {
+      throw new NotFoundException({
+        code: 'NO_COMPANY',
+        message: 'No company found',
+      });
+    }
+    return company;
+  }
+
+  async getSelectedCompanyId(ownerId: string): Promise<string> {
+    const company = await this.findCurrent(ownerId);
+    return company.id;
+  }
+
+  async select(ownerId: string, id: string) {
+    await this.assertOwned(ownerId, id);
+    await this.setSelected(ownerId, id);
+    return this.findById(ownerId, id);
   }
 
   async findById(ownerId: string, id: string) {
@@ -75,16 +142,25 @@ export class CompaniesService {
     return company;
   }
 
+  async updateCurrent(ownerId: string, dto: UpdateCompanyDto) {
+    const { id } = await this.findCurrent(ownerId);
+    return this.update(ownerId, id, dto);
+  }
+
   async update(ownerId: string, id: string, dto: UpdateCompanyDto) {
-    await this.findById(ownerId, id);
+    await this.assertOwned(ownerId, id);
 
     const data: Prisma.CompanyUpdateInput = {};
     if (typeof dto.name === 'string') {
       data.name = dto.name;
       data.slug = await this.uniqueSlug(slugify(dto.name), id);
     }
-    if (dto.websiteUrl !== undefined) data.websiteUrl = dto.websiteUrl;
-    if (dto.logoUrl !== undefined) data.logoUrl = dto.logoUrl;
+    if (dto.websiteUrl !== undefined) {
+      data.websiteUrl = normalizeWebsiteUrl(dto.websiteUrl);
+    }
+    if (dto.logoUrl !== undefined) {
+      data.logoUrl = normalizeWebsiteUrl(dto.logoUrl);
+    }
 
     return this.prisma.company.update({
       where: { id },
@@ -94,9 +170,48 @@ export class CompaniesService {
   }
 
   async remove(ownerId: string, id: string) {
-    await this.findById(ownerId, id);
+    const company = await this.assertOwned(ownerId, id);
+    const wasSelected = company.isSelected;
+
     await this.prisma.company.delete({ where: { id } });
+
+    if (wasSelected) {
+      const next = await this.prisma.company.findFirst({
+        where: { ownerId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true },
+      });
+      if (next) await this.setSelected(ownerId, next.id);
+    }
+
     return { ok: true };
+  }
+
+  private async setSelected(ownerId: string, id: string) {
+    await this.prisma.$transaction([
+      this.prisma.company.updateMany({
+        where: { ownerId },
+        data: { isSelected: false },
+      }),
+      this.prisma.company.update({
+        where: { id },
+        data: { isSelected: true },
+      }),
+    ]);
+  }
+
+  private async assertOwned(ownerId: string, id: string) {
+    const company = await this.prisma.company.findFirst({
+      where: { id, ownerId },
+      select: { id: true, isSelected: true },
+    });
+    if (!company) {
+      throw new NotFoundException({
+        code: 'COMPANY_NOT_FOUND',
+        message: 'Company not found',
+      });
+    }
+    return company;
   }
 
   private async uniqueSlug(

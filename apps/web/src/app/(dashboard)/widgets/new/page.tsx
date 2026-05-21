@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { use } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useCompany } from "@/lib/company-context";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -31,12 +31,8 @@ import {
 } from "@/lib/schemas/widget";
 import type { Widget } from "@/types";
 
-export default function NewWidgetPage({
-  params,
-}: {
-  params: Promise<{ companyId: string }>;
-}) {
-  const { companyId } = use(params);
+export default function NewWidgetPage() {
+  const { needsCompany, isLoading: companyLoading } = useCompany();
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -63,20 +59,23 @@ export default function NewWidgetPage({
 
   async function onSubmit(values: WidgetCreateInput) {
     try {
-      const { data } = await api.post<Widget>(
-        `/v1/companies/${companyId}/widgets`,
-        values,
-      );
-      await queryClient.invalidateQueries({ queryKey: ["widgets", companyId] });
+      const { data } = await api.post<Widget>("/v1/widgets", values);
+      await queryClient.invalidateQueries({ queryKey: ["widgets"] });
       toast.success("Widget created");
-      router.push(
-        `/companies/${companyId}/widgets/${data.id}/install` as Route,
-      );
+      router.push(`/dashboard/widgets/${data.id}/install` as Route);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Could not create widget";
       toast.error(message);
     }
+  }
+
+  if (companyLoading || needsCompany) {
+    return (
+      <div className="dash-loading-screen">
+        <div className="dash-loading-spinner" />
+      </div>
+    );
   }
 
   return (

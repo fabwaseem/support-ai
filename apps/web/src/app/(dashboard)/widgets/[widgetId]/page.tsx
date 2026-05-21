@@ -29,9 +29,9 @@ import type { Widget } from "@/types";
 export default function WidgetOverviewPage({
   params,
 }: {
-  params: Promise<{ companyId: string; widgetId: string }>;
+  params: Promise<{ widgetId: string }>;
 }) {
-  const { companyId, widgetId } = use(params);
+  const { widgetId } = use(params);
   const queryClient = useQueryClient();
   const router = useRouter();
 
@@ -50,7 +50,7 @@ export default function WidgetOverviewPage({
     },
     onSuccess: (data) => {
       queryClient.setQueryData(["widget", widgetId], data);
-      queryClient.invalidateQueries({ queryKey: ["widgets", companyId] });
+      queryClient.invalidateQueries({ queryKey: ["widgets"] });
       toast.success(data.isActive ? "Widget activated" : "Widget paused");
     },
     onError: (error) => {
@@ -97,7 +97,7 @@ export default function WidgetOverviewPage({
           render={
             <Link
               href={
-                `/companies/${companyId}/widgets/${widgetId}/customize` as Route
+                `/dashboard/widgets/${widgetId}/customize` as Route
               }
             />
           }
@@ -110,7 +110,7 @@ export default function WidgetOverviewPage({
           render={
             <Link
               href={
-                `/companies/${companyId}/widgets/${widgetId}/install` as Route
+                `/dashboard/widgets/${widgetId}/install` as Route
               }
             />
           }
@@ -123,7 +123,7 @@ export default function WidgetOverviewPage({
           render={
             <Link
               href={
-                `/companies/${companyId}/widgets/${widgetId}/conversations` as Route
+                `/dashboard/widgets/${widgetId}/conversations` as Route
               }
             />
           }
@@ -135,10 +135,8 @@ export default function WidgetOverviewPage({
         <DeleteWidgetDialog
           widget={widget}
           onDeleted={async () => {
-            await queryClient.invalidateQueries({
-              queryKey: ["widgets", companyId],
-            });
-            router.push(`/companies/${companyId}` as Route);
+            await queryClient.invalidateQueries({ queryKey: ["widgets"] });
+            router.push("/dashboard" as Route);
           }}
         />
       </div>

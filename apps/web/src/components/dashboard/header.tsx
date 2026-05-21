@@ -6,7 +6,6 @@ import { DashThemeToggle } from "./theme-toggle-dash";
 
 const TITLES: Record<string, string> = {
   dashboard: "Dashboard",
-  companies: "Companies",
   widgets: "Widgets",
   conversations: "Conversations",
   settings: "Settings",

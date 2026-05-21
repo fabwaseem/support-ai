@@ -9,12 +9,14 @@ export function DashMenu({
   anchorRef,
   children,
   placement = "top",
+  panelClassName = "dash-menu",
 }: {
   open: boolean;
   onClose: () => void;
   anchorRef: React.RefObject<HTMLElement | null>;
   children: ReactNode;
   placement?: "top" | "bottom";
+  panelClassName?: string;
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -44,7 +46,12 @@ export function DashMenu({
   return createPortal(
     <>
       <div className="dash-menu-backdrop" onClick={onClose} aria-hidden />
-      <div ref={menuRef} className="dash-menu" style={style} role="menu">
+      <div
+        ref={menuRef}
+        className={panelClassName}
+        style={style}
+        role="menu"
+      >
         {children}
       </div>
     </>,

@@ -16,9 +16,9 @@ import type { ConversationsList } from "@/types";
 export default function ConversationsPage({
   params,
 }: {
-  params: Promise<{ companyId: string; widgetId: string }>;
+  params: Promise<{ widgetId: string }>;
 }) {
-  const { companyId, widgetId } = use(params);
+  const { widgetId } = use(params);
 
   const { data, isLoading } = useQuery<ConversationsList>({
     queryKey: ["conversations", widgetId],
@@ -62,7 +62,7 @@ export default function ConversationsPage({
       <Card className="divide-border divide-y p-0">
         {data.items.map((conversation) => {
           const href =
-            `/companies/${companyId}/widgets/${widgetId}/conversations/${conversation.id}` as Route;
+            `/dashboard/widgets/${widgetId}/conversations/${conversation.id}` as Route;
           const last = conversation.lastMessage;
           return (
             <Link

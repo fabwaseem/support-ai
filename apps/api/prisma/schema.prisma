@@ -120,6 +120,7 @@ model Company {
   slug       String   @unique
   websiteUrl String?
   logoUrl    String?
+  isSelected Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

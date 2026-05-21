@@ -17,12 +17,11 @@ export default function ConversationDetailPage({
   params,
 }: {
   params: Promise<{
-    companyId: string;
     widgetId: string;
     conversationId: string;
   }>;
 }) {
-  const { companyId, widgetId, conversationId } = use(params);
+  const { widgetId, conversationId } = use(params);
 
   const { data, isLoading } = useQuery<ConversationDetail>({
     queryKey: ["conversation", conversationId],
@@ -35,7 +34,7 @@ export default function ConversationDetailPage({
   });
 
   const listHref =
-    `/companies/${companyId}/widgets/${widgetId}/conversations` as Route;
+    `/dashboard/widgets/${widgetId}/conversations` as Route;
 
   if (isLoading || !data) {
     return (

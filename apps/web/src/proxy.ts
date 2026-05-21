@@ -7,10 +7,7 @@ export function proxy(req: NextRequest) {
   const sessionCookie = getSessionCookie(req);
   const { pathname } = req.nextUrl;
 
-  const isProtected =
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/companies") ||
-    pathname.startsWith("/widgets");
+  const isProtected = pathname.startsWith("/dashboard");
 
   if (isProtected && !sessionCookie) {
     const url = req.nextUrl.clone();
@@ -32,8 +29,6 @@ export function proxy(req: NextRequest) {
 export const config = {
   matcher: [
     "/dashboard/:path*",
-    "/companies/:path*",
-    "/widgets/:path*",
     "/login",
     "/signup",
   ],

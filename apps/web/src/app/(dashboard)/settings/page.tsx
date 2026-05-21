@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { use, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,26 +19,24 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PageHeader } from "@/components/dashboard/page-header";
+import { CompanyForm } from "@/components/dashboard/company-form";
+import { useCompany } from "@/lib/company-context";
 import { api } from "@/lib/api";
 import { Trash2 } from "@/lib/icons";
 import type { CompanyInput } from "@/lib/schemas/company";
-import type { Company } from "@/types";
-import { CompanyForm } from "../../components/company-form";
+import type { Company, CompanyDetail } from "@/types";
 
-export default function CompanySettingsPage({
-  params,
-}: {
-  params: Promise<{ companyId: string }>;
-}) {
-  const { companyId } = use(params);
+export default function CompanySettingsPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const { selectCompany, companies, isLoading: companyCtxLoading, needsCompany } =
+    useCompany();
 
-  const { data: company, isLoading } = useQuery<Company>({
-    queryKey: ["companies", companyId],
+  const { data: company, isLoading } = useQuery<CompanyDetail>({
+    queryKey: ["company-current"],
     queryFn: async () =>
-      (await api.get<Company>(`/v1/companies/${companyId}`)).data,
+      (await api.get<CompanyDetail>("/v1/companies/current")).data,
+    enabled: !companyCtxLoading && !needsCompany,
   });
 
   async function handleUpdate(values: CompanyInput) {
@@ -48,11 +46,8 @@ export default function CompanySettingsPage({
         websiteUrl: values.websiteUrl?.trim() || undefined,
         logoUrl: values.logoUrl?.trim() || undefined,
       };
-      const { data } = await api.patch<Company>(
-        `/v1/companies/${companyId}`,
-        payload,
-      );
-      queryClient.setQueryData(["companies", companyId], data);
+      const { data } = await api.patch<Company>("/v1/companies/current", payload);
+      queryClient.setQueryData(["company-current"], data);
       await queryClient.invalidateQueries({ queryKey: ["companies"] });
       toast.success("Company updated");
     } catch (error) {
@@ -62,12 +57,19 @@ export default function CompanySettingsPage({
     }
   }
 
+  if (companyCtxLoading || needsCompany) {
+    return (
+      <div className="dash-loading-screen">
+        <div className="dash-loading-spinner" />
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-xl space-y-6">
-      <PageHeader
-        title="Settings"
-        description="Edit branding details and slug."
-      />
+      <p style={{ fontSize: 14, color: "var(--dash-muted)", margin: 0 }}>
+        Edit branding for the selected company.
+      </p>
 
       <Card className="p-6">
         {isLoading || !company ? (
@@ -100,21 +102,20 @@ export default function CompanySettingsPage({
 
       {company ? (
         <Card className="border-destructive/40 bg-destructive/5 p-6">
-          <h2 className="text-destructive text-base font-semibold">
-            Danger zone
-          </h2>
+          <h2 className="text-destructive text-base font-semibold">Danger zone</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            Deleting a company permanently removes its widgets, conversations,
-            and messages.
+            Deleting a company permanently removes its widgets, conversations, and
+            messages.
           </p>
           <div className="mt-4">
             <DeleteCompanyDialog
               company={company}
               onDeleted={async () => {
-                await queryClient.invalidateQueries({
-                  queryKey: ["companies"],
-                });
-                router.push("/companies");
+                await queryClient.invalidateQueries({ queryKey: ["companies"] });
+                await queryClient.invalidateQueries({ queryKey: ["company-current"] });
+                const remaining = companies.filter((c) => c.id !== company.id);
+                if (remaining[0]) await selectCompany(remaining[0].id);
+                router.push("/dashboard");
               }}
             />
           </div>

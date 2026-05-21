@@ -9,6 +9,7 @@ import {
   WidgetPosition as PrismaWidgetPosition,
   type Prisma,
 } from '../../../generated/client/client';
+import { CompaniesService } from '../companies/companies.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AIModel, WidgetPosition } from './dto/create-widget.dto';
 import type { CreateWidgetDto } from './dto/create-widget.dto';
@@ -43,7 +44,20 @@ const PRIVATE_HOST_RE =
 
 @Injectable()
 export class WidgetsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly companies: CompaniesService,
+  ) {}
+
+  async listForSelected(ownerId: string) {
+    const companyId = await this.companies.getSelectedCompanyId(ownerId);
+    return this.listByCompany(ownerId, companyId);
+  }
+
+  async createForSelected(ownerId: string, dto: CreateWidgetDto) {
+    const companyId = await this.companies.getSelectedCompanyId(ownerId);
+    return this.create(ownerId, companyId, dto);
+  }
 
   async listByCompany(ownerId: string, companyId: string) {
     await this.assertCompanyOwned(ownerId, companyId);
