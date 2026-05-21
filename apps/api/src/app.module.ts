@@ -22,6 +22,7 @@ import { ConversationsModule } from './modules/conversations/conversations.modul
 import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { StorageModule } from './modules/storage/storage.module';
 import { HealthModule } from './modules/health/health.module';
+import { AnalyticsModule } from './modules/analytics/analytics.module';
 
 @Module({
   imports: [
@@ -99,6 +100,7 @@ import { HealthModule } from './modules/health/health.module';
     ChatModule,
     ConversationsModule,
     KnowledgeModule,
+    AnalyticsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

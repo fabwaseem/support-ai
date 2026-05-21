@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import {
+  BarChart3,
   Code,
   Copy,
   Loader2,
@@ -91,8 +92,15 @@ export default function WidgetOverviewPage({
         <div className="dash-panel dash-widget-overview-main">
           <div className="dash-widget-overview-actions">
             <Link
-              href={`/dashboard/widgets/${widgetId}/customize` as Route}
+              href={`/dashboard/widgets/${widgetId}/analytics` as Route}
               className="dash-btn-primary dash-btn-sm"
+            >
+              <BarChart3 size={16} />
+              Analytics
+            </Link>
+            <Link
+              href={`/dashboard/widgets/${widgetId}/customize` as Route}
+              className="dash-outline-btn"
             >
               <Palette size={16} />
               Customize

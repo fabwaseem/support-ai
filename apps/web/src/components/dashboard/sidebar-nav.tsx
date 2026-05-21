@@ -18,8 +18,9 @@ export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       <p className="dash-nav-label">Management</p>
       {NAV.map(({ href, label, icon: Icon }) => {
         const active =
-          pathname === href ||
-          (href !== "/dashboard" && pathname.startsWith(`${href}/`));
+          href === "/dashboard"
+            ? pathname === "/dashboard"
+            : pathname === href || pathname.startsWith(`${href}/`);
         return (
           <Link
             key={href}

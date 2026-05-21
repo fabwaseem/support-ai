@@ -20,7 +20,7 @@ export function DashboardShell({
   return (
     <CompanyProvider>
       <CompanyGate>
-        <div className="dash-root flex min-h-screen">
+        <div className="dash-root flex">
           <DashboardSidebar user={user} />
           <div className="dash-main">
             <DashboardHeader onMenuClick={() => setMobileOpen(true)} />

@@ -39,4 +39,7 @@ export {
   FileText,
   Upload,
   RefreshCw,
+  Users,
+  Zap,
+  BarChart3,
 } from "lucide-react";

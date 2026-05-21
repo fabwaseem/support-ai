@@ -3,10 +3,17 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
-import { Code, MessagesSquare, Palette, Sparkles } from "@/lib/icons";
+import {
+  BarChart3,
+  Code,
+  MessagesSquare,
+  Palette,
+  Sparkles,
+} from "@/lib/icons";
 
 const LINKS = [
   { suffix: "", label: "Overview", icon: Sparkles, exact: true },
+  { suffix: "/analytics", label: "Analytics", icon: BarChart3 },
   { suffix: "/customize", label: "Customize", icon: Palette },
   { suffix: "/install", label: "Install", icon: Code },
   { suffix: "/conversations", label: "Conversations", icon: MessagesSquare },

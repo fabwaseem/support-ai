@@ -38,15 +38,10 @@ export function CompanyProvider({ children }: { children: React.ReactNode }) {
     [companies],
   );
 
-  const selectCompany = useCallback(
-    async (id: string) => {
-      await api.post(`/v1/companies/${id}/select`);
-      await queryClient.invalidateQueries({ queryKey: ["companies"] });
-      await queryClient.invalidateQueries({ queryKey: ["company-current"] });
-      await queryClient.invalidateQueries({ queryKey: ["widgets"] });
-    },
-    [queryClient],
-  );
+  const selectCompany = useCallback(async (id: string) => {
+    await api.post(`/v1/companies/${id}/select`);
+    window.location.reload();
+  }, []);
 
   const createCompany = useCallback(
     async (values: CompanyInput) => {
