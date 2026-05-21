@@ -29,7 +29,7 @@ export function Breadcrumbs() {
   if (segments.length === 0) return null;
 
   return (
-    <nav className="text-muted-foreground hidden items-center gap-1.5 text-sm sm:flex">
+    <nav className="text-muted-foreground mt-0.5 hidden items-center gap-1.5 text-xs sm:flex">
       {segments.map((segment, index) => {
         const href = `/${segments.slice(0, index + 1).join("/")}` as Route;
         const last = index === segments.length - 1;

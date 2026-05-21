@@ -143,8 +143,8 @@
   --chart-5: var(--red-500);
 
   /* Sidebar (dashboard chrome) */
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: var(--neutral-700);
+  --sidebar: oklch(0.992 0.004 285);
+  --sidebar-foreground: var(--neutral-800);
   --sidebar-primary: var(--violet-600);
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: var(--neutral-100);

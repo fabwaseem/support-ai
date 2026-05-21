@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import "@/components/dashboard/dashboard.css";
+import { DashboardShell } from "@/components/dashboard/shell";
 import { getServerSession } from "@/lib/get-server-session";
-import { AppSidebar } from "./components/app-sidebar";
-import { TopBar } from "./components/top-bar";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -18,13 +18,5 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  return (
-    <div className="flex min-h-screen">
-      <AppSidebar />
-      <div className="flex flex-1 flex-col">
-        <TopBar user={session.user} />
-        <main className="bg-muted/20 flex-1 p-6 lg:p-8">{children}</main>
-      </div>
-    </div>
-  );
+  return <DashboardShell user={session.user}>{children}</DashboardShell>;
 }
