@@ -1,4 +1,18 @@
-import { mount } from "./ui";
+import { mount, mountPreview } from "./ui";
+
+const widgetApi = { mountPreview };
+export { mountPreview };
+
+if (typeof globalThis !== "undefined") {
+  (
+    globalThis as typeof globalThis & {
+      SupportAIWidget: typeof widgetApi;
+    }
+  ).SupportAIWidget = widgetApi;
+}
+
+export type { WidgetInstanceHandle } from "./ui";
+export type { WidgetConfig } from "./types";
 
 function readKey(): string | null {
   const current = document.currentScript as HTMLScriptElement | null;

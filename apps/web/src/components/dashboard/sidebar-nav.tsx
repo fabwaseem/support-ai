@@ -3,9 +3,12 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
-import { Home } from "@/lib/icons";
+import { Home, Sparkles } from "@/lib/icons";
 
-const NAV = [{ href: "/dashboard" as Route, label: "Dashboard", icon: Home }] as const;
+const NAV = [
+  { href: "/dashboard" as Route, label: "Dashboard", icon: Home },
+  { href: "/dashboard/widgets" as Route, label: "Widgets", icon: Sparkles },
+] as const;
 
 export function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();

@@ -1,0 +1,26 @@
+import type { WidgetPosition } from "./index";
+
+export type WidgetPreviewConfig = {
+  publicKey: string;
+  brandColor: string;
+  position: WidgetPosition;
+  welcomeMessage: string;
+  placeholder: string;
+  botName: string;
+  botAvatarUrl: string | null;
+  companyName: string;
+};
+
+export type WidgetInstanceHandle = {
+  updateConfig: (cfg: WidgetPreviewConfig) => void;
+  destroy: () => void;
+  setOpen: (open: boolean) => void;
+};
+
+declare global {
+  interface Window {
+    SupportAIWidget?: {
+      mountPreview: (config: WidgetPreviewConfig) => WidgetInstanceHandle;
+    };
+  }
+}

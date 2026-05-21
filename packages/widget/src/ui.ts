@@ -20,6 +20,7 @@ import type {
 } from "./types";
 
 const HOST_ID = "support-ai-widget-host";
+const PREVIEW_HOST_ID = "support-ai-widget-preview-host";
 const MAX_FILES = 3;
 const ACCEPT =
   "image/jpeg,image/png,image/gif,image/webp,application/pdf,text/plain,.doc,.docx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -60,11 +61,43 @@ type Refs = {
 
 type PendingFile = { id: string; file: File };
 
-export function mount(publicKey: string): void {
-  if (document.getElementById(HOST_ID)) return;
+export type MountOptions = {
+  preview?: boolean;
+  initialConfig?: WidgetConfig;
+  startOpen?: boolean;
+};
+
+export type WidgetInstanceHandle = {
+  updateConfig: (cfg: WidgetConfig) => void;
+  destroy: () => void;
+  setOpen: (open: boolean) => void;
+};
+
+export function mountPreview(config: WidgetConfig): WidgetInstanceHandle {
+  document.getElementById(PREVIEW_HOST_ID)?.remove();
+
+  const handle = mount(config.publicKey, {
+    preview: true,
+    initialConfig: config,
+    startOpen: true,
+  });
+  if (!handle) {
+    throw new Error("Failed to mount widget preview");
+  }
+  return handle;
+}
+
+export function mount(
+  publicKey: string,
+  options?: MountOptions,
+): WidgetInstanceHandle | void {
+  const preview = options?.preview ?? false;
+  if (!preview && document.getElementById(HOST_ID)) return;
+
+  const hostId = preview ? PREVIEW_HOST_ID : HOST_ID;
 
   const host = document.createElement("div");
-  host.id = HOST_ID;
+  host.id = hostId;
   host.style.all = "initial";
   document.body.appendChild(host);
   const shadow = host.attachShadow({ mode: "open" });
@@ -219,6 +252,46 @@ export function mount(publicKey: string): void {
     refs.attachBtn.disabled = sending || pendingFiles.length >= MAX_FILES;
   }
 
+  function appendWelcomeToChat(): void {
+    if (!config?.welcomeMessage) return;
+    const hint = document.createElement("div");
+    hint.className = "chat-hint";
+    hint.textContent = "Ask us anything, or share your feedback.";
+    refs.chatMessages.appendChild(hint);
+    renderMessage({
+      id: "welcome",
+      role: "assistant",
+      content: config.welcomeMessage,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  function syncWelcomeMessage(): void {
+    if (!config) return;
+
+    const welcomeRow = refs.chatMessages.querySelector(
+      '[data-message-id="welcome"]',
+    );
+    if (welcomeRow) {
+      if (!config.welcomeMessage) {
+        welcomeRow.remove();
+        return;
+      }
+      const msg = welcomeRow.querySelector(".msg");
+      if (msg) msg.innerHTML = renderInline(config.welcomeMessage);
+      return;
+    }
+
+    if (
+      screen === "chat" &&
+      !activeConversationId &&
+      !sending &&
+      config.welcomeMessage
+    ) {
+      appendWelcomeToChat();
+    }
+  }
+
   function applyConfig(cfg: WidgetConfig): void {
     config = cfg;
     styleEl.textContent = buildStyles(cfg.brandColor);
@@ -230,6 +303,7 @@ export function mount(publicKey: string): void {
     setAvatar(refs.chatAvatar, cfg);
     refs.input.placeholder = cfg.placeholder || "Message…";
     refs.promoText.textContent = `Get answers from ${cfg.companyName} using your docs and catalog.`;
+    syncWelcomeMessage();
   }
 
   function setAvatar(el: HTMLDivElement, cfg: WidgetConfig): void {
@@ -299,18 +373,7 @@ export function mount(publicKey: string): void {
     refs.chatMessages.replaceChildren();
     refs.statusPill.style.display = "none";
 
-    if (config.welcomeMessage) {
-      const hint = document.createElement("div");
-      hint.className = "chat-hint";
-      hint.textContent = "Ask us anything, or share your feedback.";
-      refs.chatMessages.appendChild(hint);
-      renderMessage({
-        id: "welcome",
-        role: "assistant",
-        content: config.welcomeMessage,
-        createdAt: new Date().toISOString(),
-      });
-    }
+    if (config.welcomeMessage) appendWelcomeToChat();
 
     setScreen("chat");
     updateMenuDownloadState();
@@ -335,16 +398,7 @@ export function mount(publicKey: string): void {
         conversationId,
       );
       if (messages.length === 0 && config.welcomeMessage) {
-        const hint = document.createElement("div");
-        hint.className = "chat-hint";
-        hint.textContent = "Ask us anything, or share your feedback.";
-        refs.chatMessages.appendChild(hint);
-        renderMessage({
-          id: "welcome",
-          role: "assistant",
-          content: config.welcomeMessage,
-          createdAt: new Date().toISOString(),
-        });
+        appendWelcomeToChat();
       } else {
         for (const m of messages) renderMessage(m);
       }
@@ -425,6 +479,7 @@ export function mount(publicKey: string): void {
     if (message.role === "system") return;
     const row = document.createElement("div");
     row.className = `row ${message.role === "user" ? "user" : "bot"}`;
+    row.dataset.messageId = message.id;
 
     if (message.role !== "user") {
       const av = document.createElement("div");
@@ -632,10 +687,18 @@ export function mount(publicKey: string): void {
   });
   void (async () => {
     try {
-      const cfg = await fetchConfig(publicKey);
-      applyConfig(cfg);
-      await refreshConversations();
-      if (getOpenState(publicKey)) setOpen(true);
+      if (options?.initialConfig) {
+        applyConfig(options.initialConfig);
+      } else {
+        const cfg = await fetchConfig(publicKey);
+        applyConfig(cfg);
+      }
+      if (!preview) {
+        await refreshConversations();
+        if (getOpenState(publicKey)) setOpen(true);
+      } else if (options?.startOpen !== false) {
+        setOpen(true);
+      }
       updateSendState();
     } catch (err) {
       const code = err instanceof Error ? err.message : "WIDGET_NOT_FOUND";
@@ -643,6 +706,14 @@ export function mount(publicKey: string): void {
       refs.input.disabled = true;
     }
   })();
+
+  if (preview) {
+    return {
+      updateConfig: applyConfig,
+      destroy: () => host.remove(),
+      setOpen,
+    };
+  }
 }
 
 function buildShell(shadow: ShadowRoot): Refs {
