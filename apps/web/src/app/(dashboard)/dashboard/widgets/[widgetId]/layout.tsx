@@ -27,14 +27,14 @@ export default function WidgetLayout({
   }
 
   return (
-    <div className="wks-page">
+    <div className="mx-auto max-w-6xl">
       <WidgetSubnav
         widgetId={widgetId}
         widgetName={widget.name}
         brandColor={widget.brandColor}
         isActive={widget.isActive}
       />
-      {children}
+      <div className="pt-6">{children}</div>
     </div>
   );
 }

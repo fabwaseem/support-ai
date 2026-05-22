@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "@/lib/icons";
 import { useCompany } from "@/lib/company-context";
 import { CreateCompanyModal } from "./create-company-modal";
 
@@ -8,8 +9,12 @@ export function CompanyGate({ children }: { children: React.ReactNode }) {
 
   if (isLoading) {
     return (
-      <div className="dash-loading-screen">
-        <div className="dash-loading-spinner" />
+      <div className="flex h-dvh items-center justify-center bg-background">
+        <Loader2
+          size={32}
+          className="animate-spin text-muted-foreground"
+          aria-label="Loading"
+        />
       </div>
     );
   }

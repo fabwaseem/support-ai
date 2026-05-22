@@ -2,6 +2,9 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   companyFormSchema,
   toCompanyInput,
@@ -42,38 +45,44 @@ export function CompanyForm({
 
   return (
     <form
-      className="dash-form"
+      className="space-y-4"
       onSubmit={handleSubmit(async (values) => {
         await onSubmit(toCompanyInput(values));
       })}
     >
-      <div className="dash-field">
-        <label htmlFor="company-name">Company name</label>
-        <input
+      <div className="space-y-2">
+        <Label htmlFor="company-name">Company name</Label>
+        <Input
           id="company-name"
           placeholder="Acme Inc."
+          aria-invalid={!!errors.name}
           {...register("name")}
         />
         {errors.name ? (
-          <span className="dash-field-error">{errors.name.message}</span>
+          <p className="text-sm text-destructive">{errors.name.message}</p>
         ) : null}
       </div>
-      <div className="dash-field">
-        <label htmlFor="company-website">Website URL</label>
-        <input
+
+      <div className="space-y-2">
+        <Label htmlFor="company-website">Website URL</Label>
+        <Input
           id="company-website"
           type="text"
           inputMode="url"
           autoComplete="url"
           placeholder="acme.com"
+          aria-invalid={!!errors.websiteUrl}
           {...register("websiteUrl")}
         />
         {errors.websiteUrl ? (
-          <span className="dash-field-error">{errors.websiteUrl.message}</span>
+          <p className="text-sm text-destructive">
+            {errors.websiteUrl.message}
+          </p>
         ) : null}
       </div>
-      <div className="dash-field">
-        <span className="dash-field-label-block">Company logo</span>
+
+      <div className="space-y-2">
+        <Label>Company logo</Label>
         <Controller
           control={control}
           name="logoUrl"
@@ -87,12 +96,15 @@ export function CompanyForm({
             />
           )}
         />
-        <span className="dash-field-hint">Optional — JPEG, PNG, or WebP up to 2 MB.</span>
+        <p className="text-xs text-muted-foreground">
+          Optional — JPEG, PNG, or WebP up to 2 MB.
+        </p>
       </div>
-      <button type="submit" className="dash-btn-primary" disabled={isSubmitting}>
-        {isSubmitting ? <Loader2 size={16} className="dash-spin" /> : null}
+
+      <Button type="submit" className="w-full" disabled={isSubmitting}>
+        {isSubmitting ? <Loader2 size={16} className="animate-spin" /> : null}
         {submitLabel}
-      </button>
+      </Button>
     </form>
   );
 }

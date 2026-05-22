@@ -144,11 +144,14 @@ model Widget {
   welcomeMessage String         @default("Hi 👋 How can I help you today?")
   placeholder    String         @default("Type your message...")
   botName        String         @default("Assistant")
-  botAvatarUrl   String?
-  fontFamily     String         @default("inter")
+  botAvatarUrl     String?
+  launcherIconUrl  String?
+  botAvatarSize    Int            @default(42)
+  launcherIconSize Int            @default(28)
+  fontFamily       String         @default("inter")
   customCss      String         @default("")
 
-  systemPrompt String
+  systemPrompt String?
   model        AIModel @default(gpt_4o_mini)
   temperature  Float   @default(0.7)
   maxTokens    Int     @default(512)

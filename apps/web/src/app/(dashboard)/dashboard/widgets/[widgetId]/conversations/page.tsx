@@ -5,9 +5,14 @@ import type { Route } from "next";
 import { use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
-import { WidgetEmpty, WidgetSection } from "@/components/dashboard/widgets/widget-ui";
+import {
+  WidgetEmpty,
+  WidgetSection,
+  WidgetSkeleton,
+} from "@/components/dashboard/widgets/widget-ui";
 import { api } from "@/lib/api";
 import { MessagesSquare } from "@/lib/icons";
+import { Badge } from "@/components/ui/badge";
 import type { ConversationsList } from "@/types";
 
 export default function ConversationsPage({
@@ -29,7 +34,7 @@ export default function ConversationsPage({
   });
 
   if (isLoading || !data) {
-    return <div className="wks-skel" style={{ height: 320 }} />;
+    return <WidgetSkeleton className="h-80" />;
   }
 
   if (data.items.length === 0) {
@@ -48,28 +53,31 @@ export default function ConversationsPage({
       description={`${data.total} total · showing ${data.items.length}`}
       flush
     >
-      <ul className="wks-conv-list">
+      <ul className="divide-y">
         {data.items.map((conversation) => {
           const href =
             `/dashboard/widgets/${widgetId}/conversations/${conversation.id}` as Route;
           const last = conversation.lastMessage;
           return (
-            <li key={conversation.id} className="wks-conv-item">
-              <Link href={href} className="wks-conv-link">
-                <div className="wks-conv-main">
-                  <div className="wks-conv-origin">
+            <li key={conversation.id}>
+              <Link
+                href={href}
+                className="hover:bg-muted/40 flex flex-col gap-2 px-4 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-muted-foreground truncate text-xs font-medium">
                     {conversation.origin ?? "Direct / unknown"}
                   </div>
-                  <p className="wks-conv-preview">
+                  <p className="mt-1 truncate text-sm">
                     {last
                       ? `${last.role === "assistant" ? "Assistant" : "Visitor"}: ${last.content}`
                       : "New conversation"}
                   </p>
                 </div>
-                <div className="wks-conv-meta">
-                  <span className="wks-conv-count">
+                <div className="text-muted-foreground flex shrink-0 items-center gap-3 text-xs">
+                  <Badge variant="secondary">
                     {conversation.messageCount} messages
-                  </span>
+                  </Badge>
                   <span>
                     {formatDistanceToNow(new Date(conversation.updatedAt), {
                       addSuffix: true,

@@ -34,16 +34,16 @@ export function WidgetAnalytics({
 
   if (analyticsQuery.isLoading) {
     return (
-      <div className="dash-analytics-loading">
-        <Loader2 size={28} className="dash-analytics-spinner" />
-        <span>Loading analytics…</span>
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-3 py-16">
+        <Loader2 size={28} className="text-primary animate-spin" />
+        <span className="text-sm">Loading analytics…</span>
       </div>
     );
   }
 
   if (!analyticsQuery.data) {
     return (
-      <p style={{ fontSize: 14, color: "var(--dash-muted)", margin: 0 }}>
+      <p className="text-muted-foreground m-0 text-sm">
         Could not load analytics.
       </p>
     );
@@ -58,8 +58,9 @@ export function WidgetAnalytics({
       widgetId={widgetId}
       widgetIsActive={widgetIsActive}
       intro={
-        <p className="dash-analytics-intro">
-          Analytics for <strong>{widgetName}</strong>
+        <p className="text-muted-foreground m-0 text-sm">
+          Analytics for{" "}
+          <strong className="text-foreground font-semibold">{widgetName}</strong>
         </p>
       }
       recentFooterHref={

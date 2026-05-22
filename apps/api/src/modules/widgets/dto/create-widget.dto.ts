@@ -1,9 +1,11 @@
 import {
   IsEnum,
   IsHexColor,
+  IsOptional,
   IsString,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export enum WidgetPosition {
@@ -49,8 +51,10 @@ export class CreateWidgetDto {
   @IsEnum(AIModel)
   model!: AIModel;
 
+  @IsOptional()
+  @ValidateIf((_object, value) => value != null && value !== '')
   @IsString()
   @MinLength(10)
   @MaxLength(4000)
-  systemPrompt!: string;
+  systemPrompt?: string | null;
 }

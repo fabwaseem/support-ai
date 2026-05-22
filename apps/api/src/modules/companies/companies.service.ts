@@ -71,6 +71,13 @@ export class CompaniesService {
     const logoUrl = await this.storage.getReadUrl(dto.storageKey);
 
     if (companyId) {
+      const existing = await this.prisma.company.findUnique({
+        where: { id: companyId },
+        select: { logoUrl: true },
+      });
+      if (existing?.logoUrl && existing.logoUrl !== logoUrl) {
+        await this.storage.deleteObjectIfManaged(existing.logoUrl);
+      }
       await this.prisma.company.update({
         where: { id: companyId },
         data: { logoUrl },
@@ -78,6 +85,26 @@ export class CompaniesService {
     }
 
     return { logoUrl, storageKey: dto.storageKey };
+  }
+
+  async removeLogo(ownerId: string, companyId?: string) {
+    const resolvedCompanyId = await this.resolveLogoCompanyId(ownerId, {
+      companyId,
+    });
+    if (!resolvedCompanyId) {
+      return { logoUrl: null };
+    }
+
+    const existing = await this.prisma.company.findUnique({
+      where: { id: resolvedCompanyId },
+      select: { logoUrl: true },
+    });
+    await this.storage.deleteObjectIfManaged(existing?.logoUrl);
+    await this.prisma.company.update({
+      where: { id: resolvedCompanyId },
+      data: { logoUrl: null },
+    });
+    return { logoUrl: null };
   }
 
   async list(ownerId: string) {
@@ -214,7 +241,24 @@ export class CompaniesService {
       data.websiteUrl = normalizeWebsiteUrl(dto.websiteUrl);
     }
     if (dto.logoUrl !== undefined) {
-      data.logoUrl = normalizeWebsiteUrl(dto.logoUrl);
+      if (!dto.logoUrl) {
+        const existing = await this.prisma.company.findUnique({
+          where: { id },
+          select: { logoUrl: true },
+        });
+        await this.storage.deleteObjectIfManaged(existing?.logoUrl);
+        data.logoUrl = null;
+      } else {
+        const existing = await this.prisma.company.findUnique({
+          where: { id },
+          select: { logoUrl: true },
+        });
+        const nextLogoUrl = normalizeWebsiteUrl(dto.logoUrl);
+        if (existing?.logoUrl && existing.logoUrl !== nextLogoUrl) {
+          await this.storage.deleteObjectIfManaged(existing.logoUrl);
+        }
+        data.logoUrl = nextLogoUrl;
+      }
     }
 
     return this.prisma.company.update({

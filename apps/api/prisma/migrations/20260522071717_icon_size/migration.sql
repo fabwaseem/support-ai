@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "widgets" ADD COLUMN     "botAvatarSize" INTEGER NOT NULL DEFAULT 42,
+ADD COLUMN     "launcherIconSize" INTEGER NOT NULL DEFAULT 28;

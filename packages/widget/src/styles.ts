@@ -1,7 +1,12 @@
 export function buildStyles(
   brandColor: string,
   fontFamilyStack = '"Inter", ui-sans-serif, system-ui, sans-serif',
+  sizes: { botAvatarSize?: number; launcherIconSize?: number } = {},
 ): string {
+  const botAvatarSize = sizes.botAvatarSize ?? 42;
+  const launcherIconSize = sizes.launcherIconSize ?? 28;
+  const botAvatarSm = Math.max(20, Math.round(botAvatarSize * 0.71));
+  const convAvatarSize = Math.max(28, Math.round(botAvatarSize * 1.14));
   const brandDark = mixHex(brandColor, "#0c1222", 0.78);
   const brandSoft = mixHex(brandColor, "#f0fdf9", 0.22);
   const homeGradient = `linear-gradient(145deg, color-mix(in srgb, ${brandColor} 22%, #f7fee7) 0%, color-mix(in srgb, ${brandColor} 38%, #ecfccb) 42%, #fafaf9 100%)`;
@@ -24,6 +29,10 @@ export function buildStyles(
   --sai-radius-md: 14px;
   --sai-radius-sm: 10px;
   --sai-font: ${fontFamilyStack};
+  --sai-bot-avatar-size: ${botAvatarSize}px;
+  --sai-bot-avatar-sm: ${botAvatarSm}px;
+  --sai-conv-avatar-size: ${convAvatarSize}px;
+  --sai-launcher-icon-size: ${launcherIconSize}px;
   all: initial;
   font-family: var(--sai-font);
   color: var(--sai-fg);
@@ -76,6 +85,12 @@ export function buildStyles(
   position: absolute;
   display: flex;
   transition: opacity 180ms ease, transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.bubble .launcher-icon {
+  width: var(--sai-launcher-icon-size);
+  height: var(--sai-launcher-icon-size);
+  object-fit: contain;
+  display: block;
 }
 .bubble .icon-close { opacity: 0; transform: scale(0.5) rotate(-90deg); }
 .root[data-open="true"] .icon-open  { opacity: 0; transform: scale(0.5) rotate(90deg); }
@@ -187,8 +202,8 @@ export function buildStyles(
   min-width: 0;
 }
 .home-logo {
-  width: 42px;
-  height: 42px;
+  width: var(--sai-bot-avatar-size);
+  height: var(--sai-bot-avatar-size);
   border-radius: var(--sai-radius-md);
   background: var(--sai-surface);
   display: inline-flex;
@@ -373,8 +388,8 @@ export function buildStyles(
 }
 .conv-item:hover { background: var(--sai-surface); }
 .conv-av {
-  width: 48px;
-  height: 48px;
+  width: var(--sai-conv-avatar-size);
+  height: var(--sai-conv-avatar-size);
   border-radius: var(--sai-radius-md);
   background: var(--sai-brand-soft);
   color: var(--sai-brand-dark);
@@ -471,8 +486,8 @@ export function buildStyles(
   min-width: 0;
 }
 .chat-header-av {
-  width: 40px;
-  height: 40px;
+  width: var(--sai-bot-avatar-size);
+  height: var(--sai-bot-avatar-size);
   border-radius: var(--sai-radius-md);
   background: var(--sai-brand-soft);
   color: var(--sai-brand-dark);
@@ -569,8 +584,8 @@ export function buildStyles(
 .row { display: flex; gap: 10px; align-items: flex-end; }
 .row.user { justify-content: flex-end; }
 .row .av {
-  width: 30px;
-  height: 30px;
+  width: var(--sai-bot-avatar-sm);
+  height: var(--sai-bot-avatar-sm);
   border-radius: var(--sai-radius-sm);
   background: var(--sai-surface);
   border: 1px solid var(--sai-border);

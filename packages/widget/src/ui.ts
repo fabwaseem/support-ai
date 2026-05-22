@@ -305,13 +305,31 @@ export function mount(
     const href = googleFontUrl(fontKey);
     if (href) fontLink.href = href;
     else fontLink.removeAttribute("href");
-    styleEl.textContent = buildStyles(cfg.brandColor, fontStack(fontKey));
+    styleEl.textContent = buildStyles(cfg.brandColor, fontStack(fontKey), {
+      botAvatarSize: cfg.botAvatarSize,
+      launcherIconSize: cfg.launcherIconSize,
+    });
     customStyleEl.textContent = sanitizeCustomCss(cfg.customCss);
+  }
+
+  function applyLauncherIcon(cfg: WidgetConfig): void {
+    const iconOpen = refs.bubble.querySelector(".icon-open") as HTMLSpanElement;
+    iconOpen.replaceChildren();
+    if (cfg.launcherIconUrl) {
+      const img = document.createElement("img");
+      img.src = cfg.launcherIconUrl;
+      img.alt = "";
+      img.className = "launcher-icon sai-launcher-icon";
+      iconOpen.appendChild(img);
+      return;
+    }
+    iconOpen.appendChild(icon("chat", cfg.launcherIconSize ?? 28));
   }
 
   function applyConfig(cfg: WidgetConfig): void {
     config = cfg;
     applyTheme(cfg);
+    applyLauncherIcon(cfg);
     refs.root.dataset.position = cfg.position;
     refs.homeName.textContent = cfg.botName || cfg.companyName;
     refs.chatTitle.textContent = cfg.botName || "Support";
@@ -331,7 +349,7 @@ export function mount(
       img.alt = "";
       el.appendChild(img);
     } else {
-      el.appendChild(icon("bot", 22));
+      el.appendChild(icon("bot", Math.max(16, Math.round((cfg.botAvatarSize ?? 42) * 0.52))));
     }
   }
 
@@ -700,6 +718,8 @@ export function mount(
           ...options.initialConfig,
           fontFamily: options.initialConfig.fontFamily ?? "inter",
           customCss: options.initialConfig.customCss ?? "",
+          botAvatarSize: options.initialConfig.botAvatarSize ?? 42,
+          launcherIconSize: options.initialConfig.launcherIconSize ?? 28,
         });
         if (options.startOpen !== false) setOpen(true);
         updateSendState();
@@ -714,6 +734,8 @@ export function mount(
           ...options.initialConfig,
           fontFamily: options.initialConfig.fontFamily ?? "inter",
           customCss: options.initialConfig.customCss ?? "",
+          botAvatarSize: options.initialConfig.botAvatarSize ?? 42,
+          launcherIconSize: options.initialConfig.launcherIconSize ?? 28,
         });
       } else {
         const cfg = await fetchConfig(publicKey);

@@ -1,6 +1,16 @@
 "use client";
 
 import { Loader2 } from "@/lib/icons";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function WidgetDeleteModal({
   open,
@@ -15,45 +25,28 @@ export function WidgetDeleteModal({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  if (!open) return null;
-
   return (
-    <div className="dash-modal-root">
-      <div
-        className="dash-modal-backdrop"
-        onClick={() => !deleting && onCancel()}
-        aria-hidden
-      />
-      <div className="dash-modal dash-modal-sm" role="alertdialog">
-        <div className="dash-modal-header">
-          <div>
-            <h2>Delete {widgetName}?</h2>
-            <p>
-              All conversations and knowledge documents will be removed. This
-              cannot be undone.
-            </p>
-          </div>
-        </div>
-        <div className="dash-modal-footer-row">
-          <button
-            type="button"
-            className="dash-outline-btn"
-            disabled={deleting}
-            onClick={onCancel}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="dash-btn-danger"
+    <AlertDialog open={open} onOpenChange={(next) => !next && !deleting && onCancel()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {widgetName}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            All conversations and knowledge documents will be removed. This
+            cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
             disabled={deleting}
             onClick={onConfirm}
           >
-            {deleting ? <Loader2 size={16} className="dash-spin" /> : null}
+            {deleting ? <Loader2 className="size-4 animate-spin" /> : null}
             Delete widget
-          </button>
-        </div>
-      </div>
-    </div>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

@@ -3,11 +3,18 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
 import { ColorPicker } from "@/components/widgets/color-picker";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  DEFAULT_SYSTEM_PROMPT,
-  widgetCreateSchema,
-  type WidgetCreateInput,
-} from "@/lib/schemas/widget";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { widgetCreateSchema, type WidgetCreateInput } from "@/lib/schemas/widget";
 import { Loader2 } from "@/lib/icons";
 
 const MODELS = [
@@ -31,7 +38,6 @@ export function WidgetCreateForm({
       brandColor: "#6d5efc",
       position: "bottom-right",
       model: "gpt-4o-mini",
-      systemPrompt: DEFAULT_SYSTEM_PROMPT,
     },
   });
 
@@ -43,36 +49,38 @@ export function WidgetCreateForm({
   } = form;
 
   return (
-    <form className="wks-create-form" onSubmit={handleSubmit(onSubmit)}>
-      <div className="dash-field">
-        <label htmlFor="widget-name">Widget name</label>
-        <input
+    <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+      <div className="space-y-2">
+        <Label htmlFor="widget-name">Widget name</Label>
+        <Input
           id="widget-name"
           placeholder="Main website chat"
+          aria-invalid={!!errors.name}
           {...register("name")}
         />
         {errors.name ? (
-          <span className="dash-field-error">{errors.name.message}</span>
+          <p className="text-destructive text-xs">{errors.name.message}</p>
         ) : null}
       </div>
 
-      <div className="dash-field">
-        <label htmlFor="widget-welcome">Welcome message</label>
-        <textarea
+      <div className="space-y-2">
+        <Label htmlFor="widget-welcome">Welcome message</Label>
+        <Textarea
           id="widget-welcome"
           rows={3}
+          aria-invalid={!!errors.welcomeMessage}
           {...register("welcomeMessage")}
         />
         {errors.welcomeMessage ? (
-          <span className="dash-field-error">
+          <p className="text-destructive text-xs">
             {errors.welcomeMessage.message}
-          </span>
+          </p>
         ) : null}
       </div>
 
-      <div className="dash-form-row-2">
-        <div className="dash-field">
-          <span className="dash-field-label-block">Brand color</span>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <Label>Brand color</Label>
           <Controller
             control={control}
             name="brandColor"
@@ -81,52 +89,52 @@ export function WidgetCreateForm({
             )}
           />
         </div>
-        <div className="dash-field">
-          <label htmlFor="widget-position">Position</label>
-          <select id="widget-position" {...register("position")}>
-            <option value="bottom-right">Bottom right</option>
-            <option value="bottom-left">Bottom left</option>
-          </select>
+        <div className="space-y-2">
+          <Label htmlFor="widget-position">Position</Label>
+          <Controller
+            control={control}
+            name="position"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="widget-position" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bottom-right">Bottom right</SelectItem>
+                  <SelectItem value="bottom-left">Bottom left</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
         </div>
       </div>
 
-      <div className="dash-field">
-        <label htmlFor="widget-model">AI model</label>
-        <select id="widget-model" {...register("model")}>
-          {MODELS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="dash-field">
-        <label htmlFor="widget-prompt">System prompt</label>
-        <textarea
-          id="widget-prompt"
-          rows={5}
-          className="dash-textarea-mono"
-          {...register("systemPrompt")}
+      <div className="space-y-2">
+        <Label htmlFor="widget-model">AI model</Label>
+        <Controller
+          control={control}
+          name="model"
+          render={({ field }) => (
+            <Select value={field.value} onValueChange={field.onChange}>
+              <SelectTrigger id="widget-model" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {MODELS.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         />
-        <span className="dash-field-hint">
-          Use <code>{"{{COMPANY_NAME}}"}</code> to inject your company name.
-        </span>
-        {errors.systemPrompt ? (
-          <span className="dash-field-error">
-            {errors.systemPrompt.message}
-          </span>
-        ) : null}
       </div>
 
-      <button
-        type="submit"
-        className="dash-btn-primary"
-        disabled={isSubmitting}
-      >
-        {isSubmitting ? <Loader2 size={16} className="dash-spin" /> : null}
+      <Button type="submit" disabled={isSubmitting} className="w-full sm:w-auto">
+        {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
         {submitLabel}
-      </button>
+      </Button>
     </form>
   );
 }

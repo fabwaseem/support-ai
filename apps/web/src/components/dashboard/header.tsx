@@ -1,8 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import { usePathname } from "next/navigation";
-import { Menu } from "@/lib/icons";
-import { DashThemeToggle } from "./theme-toggle-dash";
+import { Button } from "@/components/ui/button";
+import { Menu, Moon, Sun } from "@/lib/icons";
+import { cn } from "@/lib/utils";
 
 const TITLES: Record<string, string> = {
   dashboard: "Dashboard",
@@ -30,23 +33,50 @@ function pageTitle(pathname: string) {
 
 export function DashboardHeader({ onMenuClick }: { onMenuClick?: () => void }) {
   const pathname = usePathname();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
 
   return (
-    <header className="dash-header">
-      <div className="dash-header-left">
-        <button
+    <header
+      className={cn(
+        "sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between gap-4",
+        "border-b border-border/60 bg-background/80 px-4 backdrop-blur-md lg:px-6",
+      )}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <Button
           type="button"
-          className="dash-icon-btn dash-header-menu-btn"
+          variant="ghost"
+          size="icon-sm"
+          className="lg:hidden"
           aria-label="Open menu"
           onClick={onMenuClick}
         >
           <Menu size={20} />
-        </button>
-        <h1 className="dash-header-title">{pageTitle(pathname)}</h1>
+        </Button>
+        <h1 className="truncate text-base font-semibold tracking-tight">
+          {pageTitle(pathname)}
+        </h1>
       </div>
 
-      <div className="dash-header-actions">
-        <DashThemeToggle />
+      <div className="flex items-center gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={
+            mounted && resolvedTheme === "dark"
+              ? "Switch to light mode"
+              : "Switch to dark mode"
+          }
+          disabled={!mounted}
+          onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+        >
+          <Sun className="rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+          <Moon className="absolute rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+        </Button>
       </div>
     </header>
   );

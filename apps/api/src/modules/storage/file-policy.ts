@@ -10,8 +10,20 @@ const IMAGE_MIMES = new Set([
 const DOCUMENT_MIMES = new Set([
   'application/pdf',
   'text/plain',
+  'text/csv',
+  'application/csv',
+  'application/json',
+  'text/json',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+]);
+
+const KNOWLEDGE_DOCUMENT_EXTENSIONS = new Set([
+  '.pdf',
+  '.txt',
+  '.docx',
+  '.csv',
+  '.json',
 ]);
 
 const IMAGE_MAX = 5 * 1024 * 1024;
@@ -26,11 +38,32 @@ export const LOGO_MIMES = new Set([
 
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 
+/** Widget launcher + bot avatar icons */
+export const WIDGET_ICON_MIMES = new Set(['image/png', 'image/svg+xml']);
+
+export const WIDGET_ICON_MAX_BYTES = 1024 * 1024;
+
+export type WidgetIconAssetFolder = 'bot-avatars' | 'launcher-icons';
+
 export function classifyMime(mimeType: string): FileKind | null {
   const normalized = mimeType.toLowerCase().trim();
   if (IMAGE_MIMES.has(normalized)) return 'image';
   if (DOCUMENT_MIMES.has(normalized)) return 'document';
   return null;
+}
+
+export function classifyKnowledgeDocument(
+  fileName: string,
+  mimeType: string,
+): FileKind | null {
+  const kind = classifyMime(mimeType);
+  if (kind === 'document') return 'document';
+
+  const dot = fileName.lastIndexOf('.');
+  if (dot === -1) return null;
+
+  const ext = fileName.slice(dot).toLowerCase();
+  return KNOWLEDGE_DOCUMENT_EXTENSIONS.has(ext) ? 'document' : null;
 }
 
 export function maxBytesForKind(kind: FileKind): number {

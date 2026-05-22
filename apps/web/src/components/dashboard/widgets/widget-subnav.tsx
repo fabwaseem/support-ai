@@ -1,6 +1,5 @@
 "use client";
 
-import type { CSSProperties } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { usePathname } from "next/navigation";
@@ -12,6 +11,7 @@ import {
   Palette,
   Sparkles,
 } from "@/lib/icons";
+import { cn } from "@/lib/utils";
 import { WidgetStatusPill } from "./widget-ui";
 
 const LINKS = [
@@ -37,28 +37,33 @@ export function WidgetSubnav({
   const base = `/dashboard/widgets/${widgetId}`;
 
   return (
-    <header className="wks-header">
-      <div className="wks-header-top">
-        <Link href={"/dashboard/widgets" as Route} className="wks-back">
-          <ChevronLeft size={16} strokeWidth={2.5} />
+    <header className="border-b pb-4">
+      <div className="mb-3 flex min-w-0 items-center gap-3">
+        <Link
+          href={"/dashboard/widgets" as Route}
+          className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-0.5 text-xs font-medium transition-colors"
+        >
+          <ChevronLeft className="size-3.5" strokeWidth={2.5} />
           Widgets
         </Link>
-      </div>
-      <div className="wks-header-main">
         <span
-          className="wks-header-swatch"
+          className="bg-border hidden h-4 w-px shrink-0 sm:block"
+          aria-hidden
+        />
+        <span
+          className="ring-border/60 size-8 shrink-0 rounded-lg ring-1"
           style={{ background: brandColor }}
           aria-hidden
         />
-        <div className="wks-header-meta">
-          <h1 className="wks-header-title">{widgetName}</h1>
-          <WidgetStatusPill active={isActive} />
-        </div>
+        <h1 className="min-w-0 truncate text-lg font-semibold tracking-tight">
+          {widgetName}
+        </h1>
+        <WidgetStatusPill active={isActive} />
       </div>
+
       <nav
-        className="wks-tabs"
+        className="mt-3 flex w-full gap-1 rounded-lg border p-1"
         aria-label="Widget sections"
-        style={{ "--wks-accent": brandColor } as CSSProperties}
       >
         {LINKS.map((link) => {
           const { suffix, label, icon: Icon } = link;
@@ -67,18 +72,24 @@ export function WidgetSubnav({
             "exact" in link && link.exact
               ? pathname === base
               : pathname.startsWith(href);
+
           return (
             <Link
               key={suffix}
               href={href}
-              className="wks-tab"
-              data-active={active ? "true" : "false"}
               aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md px-1 py-2 text-xs font-medium transition-colors sm:px-2 sm:text-sm",
+                active
+                  ? "text-white shadow-sm"
+                  : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+              )}
+              style={
+                active ? { backgroundColor: brandColor } : undefined
+              }
             >
-              <span className="wks-tab-icon" aria-hidden>
-                <Icon size={15} strokeWidth={2.25} />
-              </span>
-              <span className="wks-tab-label">{label}</span>
+              <Icon className="size-3.5 shrink-0 sm:size-4" strokeWidth={2.25} aria-hidden />
+              <span className="truncate">{label}</span>
             </Link>
           );
         })}

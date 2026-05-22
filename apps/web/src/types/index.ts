@@ -39,10 +39,13 @@ export type Widget = {
   placeholder: string;
   botName: string;
   botAvatarUrl: string | null;
+  launcherIconUrl: string | null;
+  botAvatarSize: number;
+  launcherIconSize: number;
   fontFamily: WidgetFontFamily;
   customCss: string;
 
-  systemPrompt: string;
+  systemPrompt: string | null;
   model: AIModel;
   temperature: number;
   maxTokens: number;

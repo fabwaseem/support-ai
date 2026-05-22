@@ -27,7 +27,7 @@ export function DashboardAnalytics() {
 
   if (needsCompany) {
     return (
-      <p style={{ fontSize: 14, color: "var(--dash-muted)", margin: 0 }}>
+      <p className="text-muted-foreground m-0 text-sm">
         Create a company to see analytics.
       </p>
     );
@@ -35,16 +35,16 @@ export function DashboardAnalytics() {
 
   if (analyticsQuery.isLoading || companyLoading) {
     return (
-      <div className="dash-analytics-loading">
-        <Loader2 size={28} className="dash-analytics-spinner" />
-        <span>Loading analytics…</span>
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-3 py-16">
+        <Loader2 size={28} className="text-primary animate-spin" />
+        <span className="text-sm">Loading analytics…</span>
       </div>
     );
   }
 
   if (!analyticsQuery.data) {
     return (
-      <p style={{ fontSize: 14, color: "var(--dash-muted)", margin: 0 }}>
+      <p className="text-muted-foreground m-0 text-sm">
         Could not load analytics.
       </p>
     );
@@ -57,9 +57,11 @@ export function DashboardAnalytics() {
       onDaysChange={setDays}
       scope="company"
       intro={
-        <p className="dash-analytics-intro">
+        <p className="text-muted-foreground m-0 text-sm">
           Analytics for{" "}
-          <strong>{selectedCompany?.name ?? "your company"}</strong>
+          <strong className="text-foreground font-semibold">
+            {selectedCompany?.name ?? "your company"}
+          </strong>
         </p>
       }
       recentFooterHref="/dashboard/widgets"

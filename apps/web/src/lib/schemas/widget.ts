@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateWidgetCustomCss } from "@/lib/widget-custom-css";
 
 export const widgetPositionSchema = z.enum(["bottom-right", "bottom-left"]);
 export const aiModelSchema = z.enum(["gpt-4o-mini", "gpt-4o", "gpt-3.5-turbo"]);
@@ -35,20 +36,38 @@ export const widgetCreateSchema = z.object({
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   position: widgetPositionSchema,
   model: aiModelSchema,
-  systemPrompt: z.string().min(10).max(4000),
 });
 
 export type WidgetCreateInput = z.infer<typeof widgetCreateSchema>;
+
+const customSystemPromptSchema = z
+  .string()
+  .max(4000)
+  .superRefine((value, ctx) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    if (trimmed.length < 10) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Custom system prompt must be at least 10 characters",
+      });
+    }
+  });
 
 export const widgetUpdateSchema = z.object({
   name: z.string().min(2).max(80),
   botName: z.string().min(1).max(40),
   botAvatarUrl: z.union([z.string().url(), z.literal(""), z.null()]).optional(),
+  launcherIconUrl: z
+    .union([z.string().url(), z.literal(""), z.null()])
+    .optional(),
+  botAvatarSize: z.number().int().min(24).max(72),
+  launcherIconSize: z.number().int().min(16).max(44),
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   position: widgetPositionSchema,
   welcomeMessage: z.string().min(1).max(500),
   placeholder: z.string().min(1).max(80),
-  systemPrompt: z.string().min(10).max(4000),
+  systemPrompt: customSystemPromptSchema,
   model: aiModelSchema,
   temperature: z.number().min(0).max(1),
   maxTokens: z.number().int().min(256).max(2048),
@@ -58,7 +77,12 @@ export const widgetUpdateSchema = z.object({
   allowedOrigins: z.array(z.string()),
   isActive: z.boolean(),
   fontFamily: widgetFontFamilySchema,
-  customCss: z.string().max(8000),
+  customCss: z.string().superRefine((value, ctx) => {
+    const issues = validateWidgetCustomCss(value);
+    if (issues[0]) {
+      ctx.addIssue({ code: "custom", message: issues[0].message });
+    }
+  }),
 });
 
 export const WIDGET_CSS_SELECTORS = [
@@ -88,9 +112,6 @@ export const WIDGET_CSS_SELECTORS = [
 ] as const;
 
 export type WidgetUpdateInput = z.infer<typeof widgetUpdateSchema>;
-
-export const DEFAULT_SYSTEM_PROMPT =
-  "You are a helpful, friendly customer support assistant for {{COMPANY_NAME}}.\nAnswer concisely. If you don't know the answer, politely say so and suggest the customer email support. Never make up product information.";
 
 export const BRAND_PRESETS = [
   "#0F172A",

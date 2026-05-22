@@ -43,6 +43,27 @@ export class DocumentExtractorService {
       return buffer.toString('utf8').trim();
     }
 
+    if (
+      mime === 'text/csv' ||
+      mime === 'application/csv' ||
+      fileName.toLowerCase().endsWith('.csv')
+    ) {
+      return buffer.toString('utf8').trim();
+    }
+
+    if (
+      mime === 'application/json' ||
+      mime === 'text/json' ||
+      fileName.toLowerCase().endsWith('.json')
+    ) {
+      const raw = buffer.toString('utf8').trim();
+      try {
+        return JSON.stringify(JSON.parse(raw), null, 2);
+      } catch {
+        return raw;
+      }
+    }
+
     if (mime === 'application/pdf') {
       const parsed = await pdfParse(buffer);
       return (parsed.text ?? '').trim();
@@ -58,7 +79,7 @@ export class DocumentExtractorService {
     }
 
     if (mime === 'application/msword') {
-      return `[Legacy .doc format is not supported. Please upload PDF, DOCX, or TXT for "${fileName}".]`;
+      return `[Legacy .doc format is not supported. Please upload PDF, DOCX, TXT, CSV, or JSON for "${fileName}".]`;
     }
 
     return `[Unsupported document type for "${fileName}".]`;

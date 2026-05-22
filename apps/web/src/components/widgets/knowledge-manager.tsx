@@ -44,7 +44,7 @@ import type {
 } from "@/types";
 
 const ACCEPT =
-  ".pdf,.txt,.docx,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  ".pdf,.txt,.docx,.csv,.json,application/pdf,text/plain,text/csv,application/csv,application/json,text/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 type PresignResponse = {
   uploadUrl: string;
@@ -335,7 +335,7 @@ export function KnowledgeManager({ widgetId }: { widgetId: string }) {
       </div>
 
       <p className="text-muted-foreground text-xs">
-        Supported: PDF, DOCX, TXT · Max 15 MB per file · Up to 50 documents per
+        Supported: PDF, DOCX, TXT, CSV, JSON · Max 15 MB per file · Up to 50 documents per
         widget. Indexed content powers RAG answers in chat.
       </p>
 

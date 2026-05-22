@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import type { Route } from "next";
+import { Loader2 } from "@/lib/icons";
 import { useCompany } from "@/lib/company-context";
 
 function targetPath(segments: string[] | undefined): Route {
@@ -42,8 +43,12 @@ export default function LegacyCompaniesRedirect() {
   }, [isLoading, segments, selectCompany, router]);
 
   return (
-    <div className="dash-loading-screen">
-      <div className="dash-loading-spinner" />
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <Loader2
+        size={32}
+        className="animate-spin text-muted-foreground"
+        aria-label="Loading"
+      />
     </div>
   );
 }

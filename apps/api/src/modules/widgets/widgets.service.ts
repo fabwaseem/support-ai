@@ -10,7 +10,10 @@ import {
   type Prisma,
 } from '../../../generated/client/client';
 import { CompaniesService } from '../companies/companies.service';
+import { normalizeCustomSystemPrompt } from '../../common/constants/default-system-prompt';
 import { PrismaService } from '../../prisma/prisma.service';
+import type { WidgetIconAssetFolder } from '../storage/file-policy';
+import { StorageService } from '../storage/storage.service';
 import { AIModel, WidgetPosition } from './dto/create-widget.dto';
 import type { CreateWidgetDto } from './dto/create-widget.dto';
 import type { UpdateWidgetDto } from './dto/update-widget.dto';
@@ -27,9 +30,12 @@ type WidgetRow = {
   placeholder: string;
   botName: string;
   botAvatarUrl: string | null;
+  launcherIconUrl: string | null;
+  botAvatarSize: number;
+  launcherIconSize: number;
   fontFamily: string;
   customCss: string;
-  systemPrompt: string;
+  systemPrompt: string | null;
   model: PrismaAIModel;
   temperature: number;
   maxTokens: number;
@@ -51,6 +57,7 @@ export class WidgetsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly companies: CompaniesService,
+    private readonly storage: StorageService,
   ) {}
 
   async listForSelected(ownerId: string) {
@@ -83,7 +90,7 @@ export class WidgetsService {
         brandColor: dto.brandColor,
         position: this.toPrismaPosition(dto.position),
         model: this.toPrismaModel(dto.model),
-        systemPrompt: dto.systemPrompt,
+        systemPrompt: normalizeCustomSystemPrompt(dto.systemPrompt),
       },
     });
     return this.toApi(created);
@@ -103,12 +110,31 @@ export class WidgetsService {
   }
 
   async update(ownerId: string, id: string, dto: UpdateWidgetDto) {
-    await this.findById(ownerId, id);
+    const widget = await this.prisma.widget.findFirst({
+      where: { id, company: { ownerId } },
+    });
+    if (!widget) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
 
     const data: Prisma.WidgetUpdateInput = {};
     if (dto.name !== undefined) data.name = dto.name;
     if (dto.botName !== undefined) data.botName = dto.botName;
-    if (dto.botAvatarUrl !== undefined) data.botAvatarUrl = dto.botAvatarUrl;
+    if (dto.botAvatarUrl !== undefined) {
+      if (dto.botAvatarUrl !== widget.botAvatarUrl) {
+        await this.storage.deleteObjectIfManaged(widget.botAvatarUrl);
+      }
+      data.botAvatarUrl = dto.botAvatarUrl;
+    }
+    if (dto.launcherIconUrl !== undefined) {
+      if (dto.launcherIconUrl !== widget.launcherIconUrl) {
+        await this.storage.deleteObjectIfManaged(widget.launcherIconUrl);
+      }
+      data.launcherIconUrl = dto.launcherIconUrl;
+    }
     if (dto.brandColor !== undefined) data.brandColor = dto.brandColor;
     if (dto.position !== undefined) {
       data.position = this.toPrismaPosition(dto.position);
@@ -116,7 +142,9 @@ export class WidgetsService {
     if (dto.welcomeMessage !== undefined)
       data.welcomeMessage = dto.welcomeMessage;
     if (dto.placeholder !== undefined) data.placeholder = dto.placeholder;
-    if (dto.systemPrompt !== undefined) data.systemPrompt = dto.systemPrompt;
+    if (dto.systemPrompt !== undefined) {
+      data.systemPrompt = normalizeCustomSystemPrompt(dto.systemPrompt);
+    }
     if (dto.model !== undefined) data.model = this.toPrismaModel(dto.model);
     if (dto.temperature !== undefined) data.temperature = dto.temperature;
     if (dto.maxTokens !== undefined) data.maxTokens = dto.maxTokens;
@@ -129,6 +157,10 @@ export class WidgetsService {
     if (dto.ragTopK !== undefined) data.ragTopK = dto.ragTopK;
     if (dto.fontFamily !== undefined) data.fontFamily = dto.fontFamily;
     if (dto.customCss !== undefined) data.customCss = dto.customCss;
+    if (dto.botAvatarSize !== undefined) data.botAvatarSize = dto.botAvatarSize;
+    if (dto.launcherIconSize !== undefined) {
+      data.launcherIconSize = dto.launcherIconSize;
+    }
 
     const updated = await this.prisma.widget.update({
       where: { id },
@@ -138,9 +170,126 @@ export class WidgetsService {
   }
 
   async remove(ownerId: string, id: string) {
-    await this.findById(ownerId, id);
+    const widget = await this.prisma.widget.findFirst({
+      where: { id, company: { ownerId } },
+    });
+    if (!widget) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+
+    await this.storage.deleteObjectIfManaged(widget.botAvatarUrl);
+    await this.storage.deleteObjectIfManaged(widget.launcherIconUrl);
     await this.prisma.widget.delete({ where: { id } });
     return { ok: true };
+  }
+
+  async presignIcon(
+    ownerId: string,
+    widgetId: string,
+    dto: {
+      asset: 'bot-avatar' | 'launcher-icon';
+      fileName: string;
+      mimeType: string;
+      fileSize: number;
+    },
+  ) {
+    const widget = await this.assertWidgetOwned(ownerId, widgetId);
+    const assetFolder = this.assetFolder(dto.asset);
+
+    return this.storage.createPresignedWidgetIconUpload({
+      companyId: widget.companyId,
+      widgetId: widget.id,
+      assetFolder,
+      fileName: dto.fileName,
+      mimeType: dto.mimeType,
+      fileSize: dto.fileSize,
+    });
+  }
+
+  async confirmIcon(
+    ownerId: string,
+    widgetId: string,
+    dto: { asset: 'bot-avatar' | 'launcher-icon'; storageKey: string },
+  ) {
+    const widget = await this.assertWidgetOwned(ownerId, widgetId);
+    const assetFolder = this.assetFolder(dto.asset);
+
+    this.storage.assertWidgetIconKeyScope(
+      dto.storageKey,
+      widget.companyId,
+      widget.id,
+      assetFolder,
+    );
+    await this.storage.assertObjectExists(dto.storageKey);
+    const assetUrl = await this.storage.getReadUrl(dto.storageKey);
+
+    if (dto.asset === 'bot-avatar') {
+      await this.storage.deleteObjectIfManaged(widget.botAvatarUrl);
+      await this.prisma.widget.update({
+        where: { id: widget.id },
+        data: { botAvatarUrl: assetUrl },
+      });
+      return { assetUrl, storageKey: dto.storageKey };
+    }
+
+    await this.storage.deleteObjectIfManaged(widget.launcherIconUrl);
+    await this.prisma.widget.update({
+      where: { id: widget.id },
+      data: { launcherIconUrl: assetUrl },
+    });
+    return { assetUrl, storageKey: dto.storageKey };
+  }
+
+  async removeIcon(
+    ownerId: string,
+    widgetId: string,
+    asset: 'bot-avatar' | 'launcher-icon',
+  ) {
+    const widget = await this.assertWidgetOwned(ownerId, widgetId);
+
+    if (asset === 'bot-avatar') {
+      await this.storage.deleteObjectIfManaged(widget.botAvatarUrl);
+      await this.prisma.widget.update({
+        where: { id: widget.id },
+        data: { botAvatarUrl: null },
+      });
+      return { assetUrl: null };
+    }
+
+    await this.storage.deleteObjectIfManaged(widget.launcherIconUrl);
+    await this.prisma.widget.update({
+      where: { id: widget.id },
+      data: { launcherIconUrl: null },
+    });
+    return { assetUrl: null };
+  }
+
+  private assetFolder(
+    asset: 'bot-avatar' | 'launcher-icon',
+  ): WidgetIconAssetFolder {
+    return asset === 'bot-avatar' ? 'bot-avatars' : 'launcher-icons';
+  }
+
+  private async assertWidgetOwned(ownerId: string, widgetId: string) {
+    const widget = await this.prisma.widget.findFirst({
+      where: { id: widgetId, company: { ownerId } },
+      select: {
+        id: true,
+        companyId: true,
+        botAvatarUrl: true,
+        launcherIconUrl: true,
+      },
+    });
+    if (!widget) {
+      throw new NotFoundException({
+        code: 'WIDGET_NOT_FOUND',
+        message: 'Widget not found',
+      });
+    }
+    return widget;
   }
 
   async verifyInstall(ownerId: string, id: string, url: string) {
@@ -251,6 +400,9 @@ export class WidgetsService {
       placeholder: widget.placeholder,
       botName: widget.botName,
       botAvatarUrl: widget.botAvatarUrl,
+      launcherIconUrl: widget.launcherIconUrl,
+      botAvatarSize: widget.botAvatarSize,
+      launcherIconSize: widget.launcherIconSize,
       fontFamily: widget.fontFamily,
       customCss: widget.customCss,
       systemPrompt: widget.systemPrompt,

@@ -1,9 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { X } from "@/lib/icons";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useCompany } from "@/lib/company-context";
 import { CompanyForm } from "./company-form";
 
@@ -18,8 +23,6 @@ export function CreateCompanyModal({
 }) {
   const { createCompany } = useCompany();
   const [submitting, setSubmitting] = useState(false);
-
-  if (!open || typeof document === "undefined") return null;
 
   async function handleCreate(values: Parameters<typeof createCompany>[0]) {
     setSubmitting(true);
@@ -36,37 +39,29 @@ export function CreateCompanyModal({
     }
   }
 
-  return createPortal(
-    <div className="dash-modal-root">
-      <div
-        className="dash-modal-backdrop"
-        onClick={required ? undefined : onClose}
-        aria-hidden
-      />
-      <div className="dash-modal" role="dialog" aria-modal="true">
-        <div className="dash-modal-header">
-          <div>
-            <h2>Create your company</h2>
-            <p>Add a workspace to manage widgets and conversations.</p>
-          </div>
-          {!required ? (
-            <button
-              type="button"
-              className="dash-icon-btn"
-              aria-label="Close"
-              onClick={onClose}
-            >
-              <X size={18} />
-            </button>
-          ) : null}
-        </div>
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!required && !next) onClose?.();
+      }}
+    >
+      <DialogContent
+        className="sm:max-w-md"
+        showCloseButton={!required}
+      >
+        <DialogHeader>
+          <DialogTitle>Create your company</DialogTitle>
+          <DialogDescription>
+            Add a workspace to manage widgets and conversations.
+          </DialogDescription>
+        </DialogHeader>
         <CompanyForm
           submitLabel={submitting ? "Creating…" : "Create company"}
           onSubmit={handleCreate}
           logoPending
         />
-      </div>
-    </div>,
-    document.body,
+      </DialogContent>
+    </Dialog>
   );
 }

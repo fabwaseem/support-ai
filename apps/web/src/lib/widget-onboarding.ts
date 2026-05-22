@@ -1,4 +1,3 @@
-import { DEFAULT_SYSTEM_PROMPT } from "@/lib/schemas/widget";
 import type { Widget } from "@/types";
 
 const DEFAULT_WELCOME = "Hi 👋 How can I help you today?";
@@ -10,7 +9,7 @@ export function isWidgetCustomized(widget: Widget): boolean {
     widget.brandColor !== DEFAULT_BRAND ||
     widget.welcomeMessage !== DEFAULT_WELCOME ||
     widget.botName !== DEFAULT_BOT ||
-    widget.systemPrompt.trim() !== DEFAULT_SYSTEM_PROMPT.trim() ||
+    Boolean(widget.systemPrompt?.trim()) ||
     Boolean(widget.customCss?.trim()) ||
     Boolean(widget.botAvatarUrl)
   );

@@ -20,9 +20,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompanyForm } from "@/components/dashboard/company-form";
+import { WidgetLoading } from "@/components/dashboard/widgets/widget-ui";
 import { useCompany } from "@/lib/company-context";
 import { api } from "@/lib/api";
-import { Trash2 } from "@/lib/icons";
+import { Loader2, Trash2 } from "@/lib/icons";
 import type { CompanyInput } from "@/lib/schemas/company";
 import type { Company, CompanyDetail } from "@/types";
 
@@ -58,16 +59,12 @@ export default function CompanySettingsPage() {
   }
 
   if (companyCtxLoading || needsCompany) {
-    return (
-      <div className="dash-loading-screen">
-        <div className="dash-loading-spinner" />
-      </div>
-    );
+    return <WidgetLoading />;
   }
 
   return (
     <div className="max-w-xl space-y-6">
-      <p style={{ fontSize: 14, color: "var(--dash-muted)", margin: 0 }}>
+      <p className="text-muted-foreground m-0 text-sm">
         Edit branding for the selected company.
       </p>
 
@@ -182,6 +179,7 @@ function DeleteCompanyDialog({
             disabled={!ok || submitting}
             onClick={handleDelete}
           >
+            {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
             Delete
           </Button>
         </DialogFooter>

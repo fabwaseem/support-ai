@@ -5,9 +5,14 @@ import type { Route } from "next";
 import { use } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { WidgetSection } from "@/components/dashboard/widgets/widget-ui";
+import {
+  WidgetSection,
+  WidgetSkeleton,
+} from "@/components/dashboard/widgets/widget-ui";
 import { api } from "@/lib/api";
 import { ChevronLeft } from "@/lib/icons";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { ConversationDetail } from "@/types";
 
 export default function ConversationDetailPage({
@@ -34,33 +39,46 @@ export default function ConversationDetailPage({
     `/dashboard/widgets/${widgetId}/conversations` as Route;
 
   if (isLoading || !data) {
-    return <div className="wks-skel" style={{ height: 400 }} />;
+    return <WidgetSkeleton className="h-[400px]" />;
   }
 
   return (
-    <div className="wks-page">
-      <Link href={listHref} className="wks-back">
-        <ChevronLeft size={16} />
+    <div className="space-y-4">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="-ml-2 h-8"
+        nativeButton={false}
+        render={<Link href={listHref} className="gap-1" />}
+      >
+        <ChevronLeft className="size-4" />
         All conversations
-      </Link>
+      </Button>
 
       <WidgetSection
         title="Transcript"
         description={`Session ${data.sessionId.slice(0, 8)}… · ${data.messages.length} messages`}
       >
-        <div className="wks-transcript">
+        <div className="space-y-4">
           {data.messages.map((message) => {
             if (message.role === "system") return null;
             const isUser = message.role === "user";
             return (
               <div
                 key={message.id}
-                className={`wks-msg ${isUser ? "wks-msg--user" : "wks-msg--bot"}`}
+                className={cn("flex", isUser ? "justify-end" : "justify-start")}
               >
-                <div className="wks-msg-bubble">
+                <div
+                  className={cn(
+                    "max-w-[min(85%,560px)] rounded-2xl px-4 py-3 text-sm",
+                    isUser
+                      ? "bg-primary text-primary-foreground rounded-br-md"
+                      : "bg-muted rounded-bl-md",
+                  )}
+                >
                   {message.content &&
                   !message.content.startsWith("[Shared") ? (
-                    <div style={{ whiteSpace: "pre-wrap" }}>{message.content}</div>
+                    <div className="whitespace-pre-wrap">{message.content}</div>
                   ) : null}
                   {message.attachments?.map((file) =>
                     file.kind === "image" ? (
@@ -69,17 +87,13 @@ export default function ConversationDetailPage({
                         href={file.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{ display: "block", marginTop: 8 }}
+                        className="mt-2 block"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={file.url}
                           alt={file.fileName}
-                          style={{
-                            maxHeight: 200,
-                            maxWidth: "100%",
-                            borderRadius: 8,
-                          }}
+                          className="max-h-[200px] max-w-full rounded-lg"
                         />
                       </a>
                     ) : (
@@ -88,18 +102,18 @@ export default function ConversationDetailPage({
                         href={file.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        style={{
-                          display: "block",
-                          marginTop: 8,
-                          fontSize: 12,
-                          textDecoration: "underline",
-                        }}
+                        className="mt-2 block text-xs underline"
                       >
                         {file.fileName}
                       </a>
                     ),
                   )}
-                  <div className="wks-msg-time">
+                  <div
+                    className={cn(
+                      "mt-2 text-[11px] opacity-70",
+                      isUser ? "text-primary-foreground" : "text-muted-foreground",
+                    )}
+                  >
                     {format(new Date(message.createdAt), "PPp")}
                   </div>
                 </div>

@@ -6,6 +6,9 @@ export type WidgetConfig = {
   placeholder: string;
   botName: string;
   botAvatarUrl: string | null;
+  launcherIconUrl: string | null;
+  botAvatarSize: number;
+  launcherIconSize: number;
   companyName: string;
   fontFamily: string;
   customCss: string;

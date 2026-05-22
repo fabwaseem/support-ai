@@ -13,6 +13,11 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/auth.service';
 import { CreateWidgetDto } from './dto/create-widget.dto';
 import { UpdateWidgetDto } from './dto/update-widget.dto';
+import {
+  ConfirmWidgetIconDto,
+  PresignWidgetIconDto,
+  RemoveWidgetIconDto,
+} from './dto/widget-icon.dto';
 import { VerifyInstallDto } from './dto/verify-install.dto';
 import { WidgetsService } from './widgets.service';
 
@@ -46,6 +51,33 @@ export class WidgetsController {
     @Body() dto: UpdateWidgetDto,
   ) {
     return this.widgets.update(user.id, id, dto);
+  }
+
+  @Post('widgets/:id/icons/presign')
+  presignIcon(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: PresignWidgetIconDto,
+  ) {
+    return this.widgets.presignIcon(user.id, id, dto);
+  }
+
+  @Post('widgets/:id/icons/confirm')
+  confirmIcon(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: ConfirmWidgetIconDto,
+  ) {
+    return this.widgets.confirmIcon(user.id, id, dto);
+  }
+
+  @Delete('widgets/:id/icons')
+  removeIcon(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: RemoveWidgetIconDto,
+  ) {
+    return this.widgets.removeIcon(user.id, id, dto.asset);
   }
 
   @Delete('widgets/:id')

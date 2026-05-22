@@ -11,6 +11,8 @@ import { snippets } from "@/lib/embed-snippets";
 import { api } from "@/lib/api";
 import { env } from "@/lib/env";
 import { Info, Send } from "@/lib/icons";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import type { Widget } from "@/types";
 
 export default function InstallPage({
@@ -48,30 +50,28 @@ export default function InstallPage({
   }
 
   return (
-    <div className="wks-install-steps">
+    <div className="space-y-6">
       <WidgetSection
         title="Embed script"
         description="Add this once on every page where you want the chat bubble"
       >
-        <div className="wks-install-step">
-          <span className="wks-install-step-num">1</span>
-          <div className="wks-install-step-body">
-            <p className="wks-install-step-title">Copy the snippet</p>
-            <p className="wks-install-step-desc">
-              Paste it just before the closing <code>&lt;/body&gt;</code> tag.
-              Reload your site — the chat launcher should appear in the corner.
-            </p>
-            <CodeSnippet language="html" code={baseSnippet} />
-            <div className="wks-install-actions">
-              <button
-                type="button"
-                className="dash-outline-btn"
-                onClick={sendToDeveloper}
-              >
-                <Send size={16} />
-                Email to developer
-              </button>
+        <div className="flex gap-4">
+          <span className="bg-primary/10 text-primary flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
+            1
+          </span>
+          <div className="min-w-0 flex-1 space-y-4">
+            <div>
+              <p className="font-medium">Copy the snippet</p>
+              <p className="text-muted-foreground mt-1 text-sm">
+                Paste it just before the closing <code>&lt;/body&gt;</code> tag.
+                Reload your site — the chat launcher should appear in the corner.
+              </p>
             </div>
+            <CodeSnippet language="html" code={baseSnippet} />
+            <Button type="button" variant="outline" onClick={sendToDeveloper}>
+              <Send className="size-4" />
+              Email to developer
+            </Button>
           </div>
         </div>
       </WidgetSection>
@@ -94,14 +94,14 @@ export default function InstallPage({
         <FrameworkSnippets publicKey={widget.publicKey} />
       </WidgetSection>
 
-      <div className="wks-alert wks-alert--info">
-        <Info size={18} />
-        <p style={{ margin: 0 }}>
+      <Alert className="border-blue-500/30 bg-blue-500/5">
+        <Info className="text-blue-600" />
+        <AlertDescription>
           Lock down production use: add your domain(s) under{" "}
           <strong>Allowed origins</strong> in Customize → Security. Empty
           origins allow any site (testing only).
-        </p>
-      </div>
+        </AlertDescription>
+      </Alert>
     </div>
   );
 }

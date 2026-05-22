@@ -38,6 +38,25 @@ export class UpdateWidgetDto {
   botAvatarUrl?: string | null;
 
   @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @IsUrl({ require_protocol: true })
+  launcherIconUrl?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(24)
+  @Max(72)
+  botAvatarSize?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(16)
+  @Max(44)
+  launcherIconSize?: number;
+
+  @IsOptional()
   @IsHexColor()
   brandColor?: string;
 
@@ -58,10 +77,11 @@ export class UpdateWidgetDto {
   placeholder?: string;
 
   @IsOptional()
+  @ValidateIf((_object, value) => value != null && value !== '')
   @IsString()
   @MinLength(10)
   @MaxLength(4000)
-  systemPrompt?: string;
+  systemPrompt?: string | null;
 
   @IsOptional()
   @IsEnum(AIModel)

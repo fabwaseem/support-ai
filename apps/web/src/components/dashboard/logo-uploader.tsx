@@ -2,8 +2,11 @@
 
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
 import { Loader2, Upload, X } from "@/lib/icons";
 import { uploadCompanyLogo } from "@/lib/upload-company-logo";
+import { removeCompanyLogo } from "@/lib/remove-company-logo";
+import { cn } from "@/lib/utils";
 import {
   LOGO_ACCEPT_STRING,
   LOGO_MAX_BYTES,
@@ -64,77 +67,104 @@ export function LogoUploader({
   }
 
   function remove() {
-    onChange("");
-    setError(null);
-    if (inputRef.current) inputRef.current.value = "";
+    void (async () => {
+      setError(null);
+      setUploading(true);
+      try {
+        if (value.trim() && companyId && !pending) {
+          await removeCompanyLogo(companyId);
+        }
+        onChange("");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not remove logo");
+      } finally {
+        setUploading(false);
+        if (inputRef.current) inputRef.current.value = "";
+      }
+    })();
   }
 
   const hasPreview = !!value.trim();
 
   return (
-    <div className="dash-logo-uploader">
+    <div className="space-y-2">
       <input
         ref={inputRef}
         type="file"
         accept={LOGO_ACCEPT_STRING}
-        className="dash-logo-input-hidden"
+        className="sr-only"
         disabled={disabled || uploading}
         onChange={onInputChange}
       />
 
       {hasPreview ? (
-        <div className="dash-logo-preview-wrap">
-          <div className="dash-logo-preview">
+        <div className="flex items-center gap-3">
+          <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt="Company logo preview" />
+            <img
+              src={value}
+              alt="Company logo preview"
+              className="size-full object-cover"
+            />
           </div>
-          <div className="dash-logo-preview-actions">
-            <button
+          <div className="flex items-center gap-2">
+            <Button
               type="button"
-              className="dash-logo-btn-secondary"
+              variant="outline"
+              size="sm"
               disabled={disabled || uploading}
               onClick={() => inputRef.current?.click()}
             >
               {uploading ? (
-                <Loader2 size={14} className="dash-spin" />
+                <Loader2 size={14} className="animate-spin" />
               ) : (
                 <Upload size={14} />
               )}
               Replace
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className="dash-logo-btn-ghost"
+              variant="ghost"
+              size="icon-sm"
               disabled={disabled || uploading}
               onClick={remove}
               aria-label="Remove logo"
             >
               <X size={14} />
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
         <button
           type="button"
-          className="dash-logo-dropzone"
+          className={cn(
+            "flex w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border",
+            "bg-muted/30 px-4 py-6 text-center transition-colors",
+            "hover:border-ring/40 hover:bg-muted/50",
+            "disabled:cursor-not-allowed disabled:opacity-50",
+          )}
           disabled={disabled || uploading}
           onClick={() => inputRef.current?.click()}
         >
           {uploading ? (
-            <Loader2 size={22} className="dash-spin" />
+            <Loader2 size={22} className="animate-spin text-muted-foreground" />
           ) : (
-            <Upload size={22} strokeWidth={1.75} />
+            <Upload
+              size={22}
+              strokeWidth={1.75}
+              className="text-muted-foreground"
+            />
           )}
-          <span className="dash-logo-dropzone-title">
+          <span className="text-sm font-medium">
             {uploading ? "Uploading…" : "Upload logo"}
           </span>
-          <span className="dash-logo-dropzone-hint">
+          <span className="text-xs text-muted-foreground">
             JPEG, PNG, or WebP · max {LOGO_MAX_BYTES / (1024 * 1024)} MB
           </span>
         </button>
       )}
 
-      {error ? <span className="dash-field-error">{error}</span> : null}
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
   );
 }

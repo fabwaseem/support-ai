@@ -32,21 +32,40 @@ import {
   Zap,
 } from "@/lib/icons";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import type { AnalyticsOverview } from "@/types/analytics";
 
 export const ANALYTICS_PERIODS = [7, 30, 90] as const;
 export type AnalyticsPeriod = (typeof ANALYTICS_PERIODS)[number];
 
+const CHART_PRIMARY = "oklch(0.541 0.281 293.01)";
+const CHART_SKY = "oklch(0.685 0.169 237.32)";
+const CHART_GREEN = "oklch(0.696 0.17 162.48)";
+const CHART_AMBER = "oklch(0.769 0.188 70.08)";
+const CHART_PURPLE = "oklch(0.714 0.165 305.41)";
+
 const CHART_COLORS = [
-  "var(--dash-primary)",
-  "#0ea5e9",
-  "#10b981",
-  "#a78bfa",
-  "#f59e0b",
-  "#f43f5e",
-  "#94a3b8",
-  "#6366f1",
+  "oklch(0.606 0.25 292.85)",
+  CHART_SKY,
+  CHART_GREEN,
+  CHART_PURPLE,
+  CHART_AMBER,
+  "oklch(0.637 0.237 25.331)",
+  "oklch(0.556 0 0)",
+  "oklch(0.491 0.27 292.58)",
 ];
+
+const AXIS_TICK = { fill: "var(--muted-foreground)", fontSize: 11 };
+const GRID_STROKE = "var(--border)";
 
 export function formatCompact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -73,21 +92,24 @@ function formatHour(hour: number): string {
 function TrendBadge({ value }: { value: number }) {
   if (value === 0) {
     return (
-      <span className="dash-analytics-trend dash-analytics-trend--flat">—</span>
+      <Badge variant="secondary" className="text-muted-foreground">
+        —
+      </Badge>
     );
   }
   const up = value > 0;
   return (
-    <span
+    <Badge
+      variant="outline"
       className={cn(
-        "dash-analytics-trend",
-        up ? "dash-analytics-trend--up" : "dash-analytics-trend--down",
+        "gap-0.5 border-transparent bg-transparent px-1.5",
+        up ? "text-[oklch(0.696_0.17_162.48)]" : "text-destructive",
       )}
     >
       {up ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
       {up ? "+" : ""}
       {value}%
-    </span>
+    </Badge>
   );
 }
 
@@ -100,6 +122,7 @@ function StatCard({
   iconBg,
   barColor,
   progress,
+  compact,
 }: {
   label: string;
   value: string;
@@ -109,29 +132,42 @@ function StatCard({
   iconBg: string;
   barColor: string;
   progress: number;
+  compact?: boolean;
 }) {
   return (
-    <div className="dash-panel dash-stat dash-analytics-stat">
-      <div className="dash-stat-top">
-        <div>
-          <p className="dash-stat-label">{label}</p>
-          <p className="dash-stat-value">{value}</p>
+    <Card className="gap-3 py-4">
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-muted-foreground text-xs font-medium">{label}</p>
+            <p
+              className={cn(
+                "text-foreground mt-0.5 font-semibold tracking-tight",
+                compact ? "text-xl" : "text-2xl",
+              )}
+            >
+              {value}
+            </p>
+          </div>
+          <span
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg"
+            style={{ background: iconBg }}
+          >
+            {icon}
+          </span>
         </div>
-        <span className="dash-stat-icon" style={{ background: iconBg }}>
-          {icon}
-        </span>
-      </div>
-      <div className="dash-stat-bar">
-        <div
-          className="dash-stat-bar-fill"
-          style={{ width: `${progress}%`, background: barColor }}
-        />
-      </div>
-      <div className="dash-stat-meta">
-        <span>{sub}</span>
-        {trend !== undefined ? <TrendBadge value={trend} /> : null}
-      </div>
-    </div>
+        <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+          <div
+            className="h-full rounded-full transition-all"
+            style={{ width: `${progress}%`, background: barColor }}
+          />
+        </div>
+        <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+          <span className="min-w-0 truncate">{sub}</span>
+          {trend !== undefined ? <TrendBadge value={trend} /> : null}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -140,24 +176,23 @@ function ChartPanel({
   subtitle,
   children,
   className,
+  action,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   className?: string;
+  action?: React.ReactNode;
 }) {
   return (
-    <div className={cn("dash-panel dash-analytics-chart", className)}>
-      <div className="dash-analytics-chart-head">
-        <div>
-          <h2 className="dash-analytics-chart-title">{title}</h2>
-          {subtitle ? (
-            <p className="dash-analytics-chart-sub">{subtitle}</p>
-          ) : null}
-        </div>
-      </div>
-      <div className="dash-analytics-chart-body">{children}</div>
-    </div>
+    <Card className={cn("min-w-0 gap-0 overflow-hidden py-0", className)}>
+      <CardHeader className="border-border border-b px-4 py-4 [.border-b]:pb-4">
+        <CardTitle>{title}</CardTitle>
+        {subtitle ? <CardDescription>{subtitle}</CardDescription> : null}
+        {action ? <CardAction>{action}</CardAction> : null}
+      </CardHeader>
+      <CardContent className="px-3 pt-4 pb-5">{children}</CardContent>
+    </Card>
   );
 }
 
@@ -172,11 +207,11 @@ function ChartTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="dash-analytics-tooltip">
-      <p className="dash-analytics-tooltip-label">{label}</p>
+    <div className="border-border bg-card text-card-foreground rounded-lg border px-3 py-2 shadow-md">
+      <p className="text-foreground mb-1 text-xs font-semibold">{label}</p>
       {payload.map((entry) => (
-        <p key={entry.name} style={{ color: entry.color }}>
-          {entry.name}: <strong>{entry.value}</strong>
+        <p key={entry.name} className="text-muted-foreground text-xs" style={{ color: entry.color }}>
+          {entry.name}: <strong className="text-foreground">{entry.value}</strong>
         </p>
       ))}
     </div>
@@ -281,37 +316,42 @@ export function AnalyticsView({
   const isWidget = scope === "widget";
 
   return (
-    <div className="dash-analytics">
-      <div className="dash-analytics-toolbar">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         {intro}
-        <div className="dash-analytics-period" role="tablist">
+        <div
+          className="bg-muted inline-flex gap-1 rounded-lg p-1"
+          role="tablist"
+        >
           {ANALYTICS_PERIODS.map((p) => (
-            <button
+            <Button
               key={p}
               type="button"
               role="tab"
               aria-selected={days === p}
+              variant={days === p ? "default" : "ghost"}
+              size="sm"
               className={cn(
-                "dash-analytics-period-btn",
-                days === p && "dash-analytics-period-btn--active",
+                "h-7 min-w-10 px-3",
+                days !== p && "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => onDaysChange(p)}
             >
               {p}d
-            </button>
+            </Button>
           ))}
         </div>
       </div>
 
-      <div className="dash-grid-stats dash-analytics-stats-primary">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Conversations"
           value={formatCompact(summary.conversations.inPeriod)}
           sub={`${formatCompact(summary.conversations.total)} all time · ${periodLabel}`}
           trend={summary.conversations.changePercent}
-          icon={<MessagesSquare size={22} color="#10b981" strokeWidth={2} />}
-          iconBg="rgba(16, 185, 129, 0.12)"
-          barColor="#10b981"
+          icon={<MessagesSquare size={22} color={CHART_GREEN} strokeWidth={2} />}
+          iconBg="oklch(0.696 0.17 162.48 / 12%)"
+          barColor={CHART_GREEN}
           progress={Math.min(
             100,
             (summary.conversations.inPeriod / maxConversations) * 100,
@@ -322,9 +362,9 @@ export function AnalyticsView({
           value={formatCompact(summary.messages.inPeriod)}
           sub={`${summary.messages.userInPeriod} visitor · ${summary.messages.assistantInPeriod} AI`}
           trend={summary.messages.changePercent}
-          icon={<MessagesSquare size={22} color="#0ea5e9" strokeWidth={2} />}
-          iconBg="rgba(14, 165, 233, 0.12)"
-          barColor="#0ea5e9"
+          icon={<MessagesSquare size={22} color={CHART_SKY} strokeWidth={2} />}
+          iconBg="oklch(0.685 0.169 237.32 / 12%)"
+          barColor={CHART_SKY}
           progress={Math.min(
             100,
             (summary.messages.inPeriod / maxMessages) * 100,
@@ -334,9 +374,9 @@ export function AnalyticsView({
           label="Unique visitors"
           value={formatCompact(summary.visitors.newInPeriod)}
           sub={`${formatCompact(summary.visitors.total)} total visitors`}
-          icon={<Users size={22} color="#6d5efc" strokeWidth={2} />}
-          iconBg="var(--dash-primary-soft)"
-          barColor="var(--dash-primary)"
+          icon={<Users size={22} color={CHART_PRIMARY} strokeWidth={2} />}
+          iconBg="oklch(0.541 0.281 293.01 / 12%)"
+          barColor={CHART_PRIMARY}
           progress={Math.min(
             100,
             summary.visitors.total > 0
@@ -348,32 +388,34 @@ export function AnalyticsView({
           label="AI engagement"
           value={`${summary.engagementRate}%`}
           sub={`${summary.avgMessagesPerConversation} msgs / conversation avg`}
-          icon={<Sparkles size={22} color="#a78bfa" strokeWidth={2} />}
-          iconBg="rgba(167, 139, 250, 0.15)"
-          barColor="#a78bfa"
+          icon={<Sparkles size={22} color={CHART_PURPLE} strokeWidth={2} />}
+          iconBg="oklch(0.714 0.165 305.41 / 15%)"
+          barColor={CHART_PURPLE}
           progress={summary.engagementRate}
         />
       </div>
 
-      <div className="dash-grid-stats dash-analytics-stats-secondary">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {isWidget ? (
           <StatCard
+            compact
             label="Status"
             value={widgetIsActive ? "Live" : "Paused"}
             sub={widgetIsActive ? "Accepting conversations" : "Widget is paused"}
-            icon={<Bot size={20} color="#0ea5e9" strokeWidth={2} />}
-            iconBg="rgba(14, 165, 233, 0.1)"
-            barColor={widgetIsActive ? "#10b981" : "#94a3b8"}
+            icon={<Bot size={20} color={CHART_SKY} strokeWidth={2} />}
+            iconBg="oklch(0.685 0.169 237.32 / 10%)"
+            barColor={widgetIsActive ? CHART_GREEN : "oklch(0.556 0 0)"}
             progress={widgetIsActive ? 100 : 20}
           />
         ) : (
           <StatCard
+            compact
             label="Widgets"
             value={`${summary.widgets.active} / ${summary.widgets.total}`}
             sub="Active / total"
-            icon={<Bot size={20} color="#0ea5e9" strokeWidth={2} />}
-            iconBg="rgba(14, 165, 233, 0.1)"
-            barColor="#0ea5e9"
+            icon={<Bot size={20} color={CHART_SKY} strokeWidth={2} />}
+            iconBg="oklch(0.685 0.169 237.32 / 10%)"
+            barColor={CHART_SKY}
             progress={
               summary.widgets.total > 0
                 ? (summary.widgets.active / summary.widgets.total) * 100
@@ -382,14 +424,15 @@ export function AnalyticsView({
           />
         )}
         <StatCard
+          compact
           label="Tokens used"
           value={formatCompact(
             summary.tokens.inPeriodIn + summary.tokens.inPeriodOut,
           )}
           sub={`In ${formatCompact(summary.tokens.inPeriodIn)} · Out ${formatCompact(summary.tokens.inPeriodOut)}`}
-          icon={<Zap size={20} color="#f59e0b" strokeWidth={2} />}
-          iconBg="rgba(245, 158, 11, 0.12)"
-          barColor="#f59e0b"
+          icon={<Zap size={20} color={CHART_AMBER} strokeWidth={2} />}
+          iconBg="oklch(0.769 0.188 70.08 / 12%)"
+          barColor={CHART_AMBER}
           progress={Math.min(
             100,
             ((summary.tokens.inPeriodIn + summary.tokens.inPeriodOut) / 50_000) *
@@ -397,21 +440,23 @@ export function AnalyticsView({
           )}
         />
         <StatCard
+          compact
           label="Attachments"
           value={formatCompact(summary.attachments.inPeriod)}
           sub={`${summary.handoffs.inPeriod} handoffs in period`}
-          icon={<MessagesSquare size={20} color="#10b981" strokeWidth={2} />}
-          iconBg="rgba(16, 185, 129, 0.1)"
-          barColor="#10b981"
+          icon={<MessagesSquare size={20} color={CHART_GREEN} strokeWidth={2} />}
+          iconBg="oklch(0.696 0.17 162.48 / 10%)"
+          barColor={CHART_GREEN}
           progress={Math.min(100, summary.attachments.inPeriod * 8)}
         />
         <StatCard
+          compact
           label="Knowledge base"
           value={formatCompact(summary.knowledge.ready)}
           sub={`${summary.knowledge.total} docs · ${summary.knowledge.failed} failed`}
-          icon={<BookOpen size={20} color="#6d5efc" strokeWidth={2} />}
-          iconBg="var(--dash-primary-soft)"
-          barColor="var(--dash-primary)"
+          icon={<BookOpen size={20} color={CHART_PRIMARY} strokeWidth={2} />}
+          iconBg="oklch(0.541 0.281 293.01 / 12%)"
+          barColor={CHART_PRIMARY}
           progress={
             summary.knowledge.total > 0
               ? (summary.knowledge.ready / summary.knowledge.total) * 100
@@ -423,30 +468,30 @@ export function AnalyticsView({
       <ChartPanel
         title="Conversation & message volume"
         subtitle={periodLabel}
-        className="dash-analytics-chart--wide"
+        className="col-span-full"
       >
         <ResponsiveContainer width="100%" height={280}>
           <AreaChart data={volumeData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id={`${chartPrefix}-convGrad`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                <stop offset="0%" stopColor={CHART_GREEN} stopOpacity={0.35} />
+                <stop offset="100%" stopColor={CHART_GREEN} stopOpacity={0} />
               </linearGradient>
               <linearGradient id={`${chartPrefix}-msgGrad`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--dash-primary)" stopOpacity={0.3} />
-                <stop offset="100%" stopColor="var(--dash-primary)" stopOpacity={0} />
+                <stop offset="0%" stopColor={CHART_PRIMARY} stopOpacity={0.3} />
+                <stop offset="100%" stopColor={CHART_PRIMARY} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="var(--dash-border)" strokeDasharray="4 4" vertical={false} />
+            <CartesianGrid stroke={GRID_STROKE} strokeDasharray="4 4" vertical={false} />
             <XAxis
               dataKey="label"
-              tick={{ fill: "var(--dash-muted)", fontSize: 11 }}
+              tick={AXIS_TICK}
               axisLine={false}
               tickLine={false}
               interval="preserveStartEnd"
             />
             <YAxis
-              tick={{ fill: "var(--dash-muted)", fontSize: 11 }}
+              tick={AXIS_TICK}
               axisLine={false}
               tickLine={false}
               width={36}
@@ -457,7 +502,7 @@ export function AnalyticsView({
               type="monotone"
               dataKey="conversations"
               name="Conversations"
-              stroke="#10b981"
+              stroke={CHART_GREEN}
               fill={`url(#${chartPrefix}-convGrad)`}
               strokeWidth={2}
             />
@@ -465,7 +510,7 @@ export function AnalyticsView({
               type="monotone"
               dataKey="messages"
               name="Messages"
-              stroke="var(--dash-primary)"
+              stroke={CHART_PRIMARY}
               fill={`url(#${chartPrefix}-msgGrad)`}
               strokeWidth={2}
             />
@@ -473,20 +518,20 @@ export function AnalyticsView({
         </ResponsiveContainer>
       </ChartPanel>
 
-      <div className="dash-analytics-grid-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <ChartPanel title="Messages by role" subtitle="Visitor vs AI replies">
           <ResponsiveContainer width="100%" height={240}>
             <AreaChart data={messageSplitData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke="var(--dash-border)" strokeDasharray="4 4" vertical={false} />
+              <CartesianGrid stroke={GRID_STROKE} strokeDasharray="4 4" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: "var(--dash-muted)", fontSize: 10 }}
+                tick={{ ...AXIS_TICK, fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fill: "var(--dash-muted)", fontSize: 11 }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
                 width={32}
@@ -497,16 +542,16 @@ export function AnalyticsView({
                 type="monotone"
                 dataKey="Visitor"
                 stackId="1"
-                stroke="#0ea5e9"
-                fill="#0ea5e9"
+                stroke={CHART_SKY}
+                fill={CHART_SKY}
                 fillOpacity={0.5}
               />
               <Area
                 type="monotone"
                 dataKey="AI"
                 stackId="1"
-                stroke="var(--dash-primary)"
-                fill="var(--dash-primary)"
+                stroke={CHART_PRIMARY}
+                fill={CHART_PRIMARY}
                 fillOpacity={0.45}
               />
             </AreaChart>
@@ -516,16 +561,16 @@ export function AnalyticsView({
         <ChartPanel title="New visitors" subtitle="First seen in period">
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={visitorData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke="var(--dash-border)" strokeDasharray="4 4" vertical={false} />
+              <CartesianGrid stroke={GRID_STROKE} strokeDasharray="4 4" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: "var(--dash-muted)", fontSize: 10 }}
+                tick={{ ...AXIS_TICK, fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
               />
               <YAxis
-                tick={{ fill: "var(--dash-muted)", fontSize: 11 }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
                 width={32}
@@ -535,9 +580,9 @@ export function AnalyticsView({
                 type="monotone"
                 dataKey="visitors"
                 name="Visitors"
-                stroke="#6d5efc"
+                stroke={CHART_PRIMARY}
                 strokeWidth={2}
-                dot={{ r: 2, fill: "#6d5efc" }}
+                dot={{ r: 2, fill: CHART_PRIMARY }}
                 activeDot={{ r: 4 }}
               />
             </LineChart>
@@ -545,16 +590,13 @@ export function AnalyticsView({
         </ChartPanel>
       </div>
 
-      <div
-        className={cn(
-          !isWidget && "dash-analytics-grid-2",
-          isWidget && "dash-analytics-grid-1",
-        )}
-      >
+      <div className={cn("grid gap-4", !isWidget && "lg:grid-cols-2")}>
         {!isWidget ? (
           <ChartPanel title="By widget" subtitle="Conversations in period">
             {widgetBarData.length === 0 ? (
-              <p className="dash-analytics-empty">No widget activity yet</p>
+              <p className="text-muted-foreground py-8 text-center text-sm">
+                No widget activity yet
+              </p>
             ) : (
               <ResponsiveContainer width="100%" height={260}>
                 <BarChart
@@ -562,29 +604,31 @@ export function AnalyticsView({
                   layout="vertical"
                   margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
                 >
-                  <CartesianGrid stroke="var(--dash-border)" strokeDasharray="4 4" horizontal={false} />
-                  <XAxis type="number" tick={{ fill: "var(--dash-muted)", fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <CartesianGrid stroke={GRID_STROKE} strokeDasharray="4 4" horizontal={false} />
+                  <XAxis type="number" tick={AXIS_TICK} axisLine={false} tickLine={false} />
                   <YAxis
                     type="category"
                     dataKey="name"
                     width={100}
-                    tick={{ fill: "var(--dash-text)", fontSize: 11 }}
+                    tick={{ fill: "var(--foreground)", fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip content={<ChartTooltip />} />
-                  <Bar dataKey="conversations" name="Conversations" fill="var(--dash-primary)" radius={[0, 6, 6, 0]} />
+                  <Bar
+                    dataKey="conversations"
+                    name="Conversations"
+                    fill={CHART_PRIMARY}
+                    radius={[0, 6, 6, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             )}
           </ChartPanel>
         ) : null}
 
-        <ChartPanel
-          title="Traffic sources"
-          subtitle="Where conversations started"
-        >
-          <div className="dash-analytics-pie-wrap">
+        <ChartPanel title="Traffic sources" subtitle="Where conversations started">
+          <div className="grid gap-2 md:grid-cols-[1.2fr_1fr] md:items-center">
             <ResponsiveContainer width="100%" height={220}>
               <PieChart>
                 <Pie
@@ -604,15 +648,20 @@ export function AnalyticsView({
                 <Tooltip content={<ChartTooltip />} />
               </PieChart>
             </ResponsiveContainer>
-            <ul className="dash-analytics-origin-legend">
+            <ul className="space-y-2 px-2 pb-2 md:px-4">
               {data.byOrigin.slice(0, 5).map((o, i) => (
-                <li key={o.origin}>
+                <li
+                  key={o.origin}
+                  className="grid grid-cols-[8px_1fr_auto] items-center gap-2 text-sm"
+                >
                   <span
-                    className="dash-analytics-origin-dot"
+                    className="size-2 shrink-0 rounded-full"
                     style={{ background: CHART_COLORS[i % CHART_COLORS.length] }}
                   />
-                  <span className="dash-analytics-origin-label">{o.origin}</span>
-                  <span className="dash-analytics-origin-count">{o.count}</span>
+                  <span className="text-foreground truncate">{o.origin}</span>
+                  <span className="text-muted-foreground font-semibold tabular-nums">
+                    {o.count}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -623,73 +672,86 @@ export function AnalyticsView({
       <ChartPanel title="Activity by hour (UTC)" subtitle="When visitors message you">
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={hourData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid stroke="var(--dash-border)" strokeDasharray="4 4" vertical={false} />
+            <CartesianGrid stroke={GRID_STROKE} strokeDasharray="4 4" vertical={false} />
             <XAxis
               dataKey="label"
-              tick={{ fill: "var(--dash-muted)", fontSize: 10 }}
+              tick={{ ...AXIS_TICK, fontSize: 10 }}
               axisLine={false}
               tickLine={false}
               interval={2}
             />
             <YAxis
-              tick={{ fill: "var(--dash-muted)", fontSize: 11 }}
+              tick={AXIS_TICK}
               axisLine={false}
               tickLine={false}
               width={32}
             />
             <Tooltip content={<ChartTooltip />} />
-            <Bar dataKey="messages" name="Messages" fill="#a78bfa" radius={[4, 4, 0, 0]} />
+            <Bar
+              dataKey="messages"
+              name="Messages"
+              fill={CHART_PURPLE}
+              radius={[4, 4, 0, 0]}
+            />
           </BarChart>
         </ResponsiveContainer>
       </ChartPanel>
 
-      <div className="dash-panel dash-analytics-recent">
-        <div className="dash-analytics-chart-head">
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="border-border flex-row flex-wrap items-start justify-between gap-3 border-b px-4 py-4 [.border-b]:pb-4">
           <div>
-            <h2 className="dash-analytics-chart-title">Recent conversations</h2>
-            <p className="dash-analytics-chart-sub">
+            <CardTitle>Recent conversations</CardTitle>
+            <CardDescription>
               {isWidget ? "Latest chats on this widget" : "Latest activity across widgets"}
-            </p>
+            </CardDescription>
           </div>
-          <Link href={recentFooterHref} className="dash-analytics-link">
+          <Button
+            variant="link"
+            size="sm"
+            nativeButton={false}
+            className="h-auto px-0"
+            render={<Link href={recentFooterHref} />}
+          >
             {recentFooterLabel}
-          </Link>
-        </div>
-        {data.recentConversations.length === 0 ? (
-          <p className="dash-analytics-empty">No conversations yet</p>
-        ) : (
-          <ul className="dash-analytics-recent-list">
-            {data.recentConversations.map((conv) => {
-              const convWidgetId = widgetId ?? conv.widgetId;
-              return (
-                <li key={conv.id}>
-                  <Link
-                    href={
-                      `/dashboard/widgets/${convWidgetId}/conversations/${conv.id}` as Route
-                    }
-                    className="dash-analytics-recent-item"
-                  >
-                    <div className="dash-analytics-recent-main">
-                      {!isWidget ? (
-                        <span className="dash-analytics-recent-widget">
-                          {conv.widgetName}
-                        </span>
-                      ) : null}
-                      <span className="dash-analytics-recent-preview">{conv.preview}</span>
-                    </div>
-                    <div className="dash-analytics-recent-meta">
-                      <span>{conv.messageCount} msgs</span>
-                      <span>
-                        {format(parseISO(conv.updatedAt), "MMM d, h:mm a")}
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
+          </Button>
+        </CardHeader>
+        <CardContent className="p-0">
+          {data.recentConversations.length === 0 ? (
+            <p className="text-muted-foreground px-4 py-8 text-center text-sm">
+              No conversations yet
+            </p>
+          ) : (
+            <ul className="divide-border divide-y">
+              {data.recentConversations.map((conv) => {
+                const convWidgetId = widgetId ?? conv.widgetId;
+                return (
+                  <li key={conv.id}>
+                    <Link
+                      href={
+                        `/dashboard/widgets/${convWidgetId}/conversations/${conv.id}` as Route
+                      }
+                      className="hover:bg-accent/50 flex items-center justify-between gap-4 px-4 py-3 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        {!isWidget ? (
+                          <span className="text-primary text-xs font-semibold">
+                            {conv.widgetName}
+                          </span>
+                        ) : null}
+                        <p className="text-foreground truncate text-sm">{conv.preview}</p>
+                      </div>
+                      <div className="text-muted-foreground shrink-0 text-right text-xs">
+                        <p>{conv.messageCount} msgs</p>
+                        <p>{format(parseISO(conv.updatedAt), "MMM d, h:mm a")}</p>
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

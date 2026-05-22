@@ -16,7 +16,7 @@ export default function MarketingLayout({
       </div>
       <Script
         src="http://localhost:3000/widget.js"
-        data-widget-id="yNuUpGyknjxNHQlIhIRFeKwl"
+        data-widget-id="eiqCwhPzWyGQXHfs6y0ytkmU"
         strategy="afterInteractive"
       />
     </LenisProvider>

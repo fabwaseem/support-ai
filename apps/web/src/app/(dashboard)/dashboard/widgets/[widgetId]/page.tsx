@@ -8,12 +8,19 @@ import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { Copy } from "@/lib/icons";
 import { WidgetDeleteModal } from "@/components/dashboard/widgets/widget-delete-modal";
-import { WidgetGetStarted } from "@/components/dashboard/widgets/widget-get-started";
 import {
   WidgetKv,
   WidgetKvGrid,
   WidgetSection,
 } from "@/components/dashboard/widgets/widget-ui";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import type { Widget } from "@/types";
 
 export default function WidgetOverviewPage({
@@ -38,7 +45,6 @@ export default function WidgetOverviewPage({
   }
 
   const widget = widgetQuery.data;
-  const base = `/dashboard/widgets/${widgetId}`;
 
   async function copyKey() {
     try {
@@ -65,36 +71,29 @@ export default function WidgetOverviewPage({
   }
 
   return (
-    <div className="wks-overview-grid">
-      <WidgetSection
-        className="wks-overview-span-2"
-        title="Get started"
-        description="Set up, verify install, and go live"
-      >
-        <WidgetGetStarted
-          widget={widget}
-          widgetId={widgetId}
-          base={base}
-        />
-      </WidgetSection>
-
+    <div className="space-y-6">
       <WidgetSection title="Configuration" description="Technical details">
         <WidgetKvGrid>
           <WidgetKv label="Public key">
-            <div className="wks-kv-row">
-              <code>{widget.publicKey}</code>
-              <button
+            <div className="flex items-center gap-2">
+              <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
+                {widget.publicKey}
+              </code>
+              <Button
                 type="button"
-                className="dash-icon-btn"
+                variant="ghost"
+                size="icon-sm"
                 aria-label="Copy public key"
                 onClick={() => void copyKey()}
               >
-                <Copy size={16} />
-              </button>
+                <Copy className="size-4" />
+              </Button>
             </div>
           </WidgetKv>
           <WidgetKv label="AI model">
-            <code>{widget.model}</code>
+            <code className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">
+              {widget.model}
+            </code>
           </WidgetKv>
           <WidgetKv label="Temperature">{widget.temperature}</WidgetKv>
           <WidgetKv label="Max tokens">{widget.maxTokens}</WidgetKv>
@@ -112,19 +111,23 @@ export default function WidgetOverviewPage({
         </WidgetKvGrid>
       </WidgetSection>
 
-      <div className="wks-danger wks-overview-span-2">
-        <p className="wks-danger-title">Danger zone</p>
-        <p className="wks-danger-sub">
-          Permanently delete this widget and all related data.
-        </p>
-        <button
-          type="button"
-          className="dash-btn-danger-outline"
-          onClick={() => setDeleteOpen(true)}
-        >
-          Delete widget
-        </button>
-      </div>
+      <Card className="border-destructive/40 bg-destructive/5">
+        <CardHeader>
+          <CardTitle className="text-destructive text-base">Danger zone</CardTitle>
+          <CardDescription>
+            Permanently delete this widget and all related data.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={() => setDeleteOpen(true)}
+          >
+            Delete widget
+          </Button>
+        </CardContent>
+      </Card>
 
       <WidgetDeleteModal
         open={deleteOpen}

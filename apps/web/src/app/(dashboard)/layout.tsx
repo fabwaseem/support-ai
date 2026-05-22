@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import "@/components/dashboard/dashboard.css";
 import { DashboardShell } from "@/components/dashboard/shell";
 import { getServerSession } from "@/lib/get-server-session";
 

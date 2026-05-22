@@ -14,6 +14,7 @@ import { CompaniesService } from './companies.service';
 import { ConfirmCompanyLogoDto } from './dto/confirm-company-logo.dto';
 import { CreateCompanyDto } from './dto/create-company.dto';
 import { PresignCompanyLogoDto } from './dto/presign-company-logo.dto';
+import { RemoveCompanyLogoDto } from './dto/remove-company-logo.dto';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 
 @ApiTags('companies')
@@ -45,6 +46,14 @@ export class CompaniesController {
     @Body() dto: ConfirmCompanyLogoDto,
   ) {
     return this.companies.confirmLogo(user.id, dto);
+  }
+
+  @Delete('logo')
+  removeLogo(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RemoveCompanyLogoDto,
+  ) {
+    return this.companies.removeLogo(user.id, dto.companyId);
   }
 
   @Post()

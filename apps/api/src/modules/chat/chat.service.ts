@@ -13,6 +13,7 @@ import {
   WidgetPosition as PrismaWidgetPosition,
 } from '../../../generated/client/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { resolveSystemPrompt } from '../../common/constants/default-system-prompt';
 import { DocumentExtractorService } from '../storage/document-extractor.service';
 import { classifyMime } from '../storage/file-policy';
 import { StorageService } from '../storage/storage.service';
@@ -31,7 +32,7 @@ type ResolvedWidget = {
   id: string;
   publicKey: string;
   isActive: boolean;
-  systemPrompt: string;
+  systemPrompt: string | null;
   model: PrismaAIModel;
   temperature: number;
   maxTokens: number;
@@ -93,6 +94,9 @@ export class ChatService {
         placeholder: true,
         botName: true,
         botAvatarUrl: true,
+        launcherIconUrl: true,
+        botAvatarSize: true,
+        launcherIconSize: true,
         fontFamily: true,
         customCss: true,
         company: { select: { name: true } },
@@ -118,6 +122,9 @@ export class ChatService {
       placeholder: widget.placeholder,
       botName: widget.botName,
       botAvatarUrl: widget.botAvatarUrl,
+      launcherIconUrl: widget.launcherIconUrl,
+      botAvatarSize: widget.botAvatarSize,
+      launcherIconSize: widget.launcherIconSize,
       companyName: widget.company.name,
       fontFamily: widget.fontFamily || 'inter',
       customCss: widget.customCss ?? '',
@@ -772,7 +779,7 @@ export class ChatService {
     widget: ResolvedWidget,
     ragMatches: Awaited<ReturnType<RagService['search']>>,
   ): string {
-    let prompt = widget.systemPrompt.replace(
+    let prompt = resolveSystemPrompt(widget.systemPrompt).replace(
       /{{COMPANY_NAME}}/g,
       widget.company.name,
     );

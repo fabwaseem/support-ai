@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -15,12 +16,16 @@ import { createHash } from 'node:crypto';
 import { nanoid } from 'nanoid';
 import type { AppConfig } from '../../config/configuration';
 import {
+  classifyKnowledgeDocument,
   classifyMime,
   LOGO_MAX_BYTES,
   LOGO_MIMES,
   maxBytesForKind,
   sanitizeFileName,
   type FileKind,
+  type WidgetIconAssetFolder,
+  WIDGET_ICON_MAX_BYTES,
+  WIDGET_ICON_MIMES,
 } from './file-policy';
 
 export type PresignResult = {
@@ -148,6 +153,139 @@ export class StorageService {
     return `uploads/companies/owners/${ownerId}/pending/${nanoid(12)}-${safeName}`;
   }
 
+  buildWidgetIconStorageKey(
+    companyId: string,
+    widgetId: string,
+    assetFolder: WidgetIconAssetFolder,
+    fileName: string,
+  ): string {
+    const safeName = sanitizeFileName(fileName);
+    return `uploads/companies/${companyId}/widgets/${widgetId}/${assetFolder}/${nanoid(12)}-${safeName}`;
+  }
+
+  resolveStorageKeyFromUrl(url: string | null | undefined): string | null {
+    if (!url?.trim() || !this.publicBase) return null;
+    const base = this.publicBase.replace(/\/+$/, '');
+    const normalized = url.trim();
+    if (!normalized.startsWith(`${base}/`)) return null;
+    const key = normalized.slice(base.length + 1);
+    return key.startsWith('uploads/companies/') ? key : null;
+  }
+
+  assertManagedCompanyStorageKey(storageKey: string): void {
+    if (!storageKey.startsWith('uploads/companies/')) {
+      throw new BadRequestException({
+        code: 'INVALID_STORAGE_KEY',
+        message: 'File is not in managed company storage',
+      });
+    }
+  }
+
+  async deleteObject(storageKey: string): Promise<void> {
+    this.assertEnabled();
+    this.assertManagedCompanyStorageKey(storageKey);
+    await this.client!.send(
+      new DeleteObjectCommand({
+        Bucket: this.bucket!,
+        Key: storageKey,
+      }),
+    );
+  }
+
+  async deleteObjectIfManaged(url: string | null | undefined): Promise<void> {
+    const storageKey = this.resolveStorageKeyFromUrl(url);
+    if (!storageKey) return;
+    try {
+      await this.deleteObject(storageKey);
+    } catch {
+      // Best-effort cleanup — do not block the user flow.
+    }
+  }
+
+  validateWidgetIconUpload(
+    fileName: string,
+    mimeType: string,
+    fileSize: number,
+  ): void {
+    const normalized = mimeType.toLowerCase().trim();
+    if (!WIDGET_ICON_MIMES.has(normalized)) {
+      throw new BadRequestException({
+        code: 'FILE_TYPE_NOT_ALLOWED',
+        message: 'Icon must be a PNG or SVG image',
+      });
+    }
+    if (fileSize <= 0 || fileSize > WIDGET_ICON_MAX_BYTES) {
+      throw new BadRequestException({
+        code: 'FILE_TOO_LARGE',
+        message: `Icon exceeds maximum size (${WIDGET_ICON_MAX_BYTES / (1024 * 1024)} MB)`,
+      });
+    }
+    if (!fileName.trim()) {
+      throw new BadRequestException({
+        code: 'INVALID_FILE_NAME',
+        message: 'File name is required',
+      });
+    }
+  }
+
+  assertWidgetIconKeyScope(
+    storageKey: string,
+    companyId: string,
+    widgetId: string,
+    assetFolder: WidgetIconAssetFolder,
+  ): void {
+    const prefix = `uploads/companies/${companyId}/widgets/${widgetId}/${assetFolder}/`;
+    if (!storageKey.startsWith(prefix)) {
+      throw new BadRequestException({
+        code: 'INVALID_STORAGE_KEY',
+        message: 'Icon file does not belong to this widget',
+      });
+    }
+  }
+
+  async createPresignedWidgetIconUpload(input: {
+    companyId: string;
+    widgetId: string;
+    assetFolder: WidgetIconAssetFolder;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+  }): Promise<PresignResult> {
+    this.assertEnabled();
+    this.validateWidgetIconUpload(
+      input.fileName,
+      input.mimeType,
+      input.fileSize,
+    );
+    const storageKey = this.buildWidgetIconStorageKey(
+      input.companyId,
+      input.widgetId,
+      input.assetFolder,
+      input.fileName,
+    );
+
+    const command = new PutObjectCommand({
+      Bucket: this.bucket!,
+      Key: storageKey,
+      ContentType: input.mimeType,
+      ContentLength: input.fileSize,
+    });
+
+    const uploadUrl = await getSignedUrl(this.client!, command, {
+      expiresIn: this.uploadExpiresSec,
+    });
+
+    return {
+      uploadUrl,
+      storageKey,
+      kind: 'image',
+      mimeType: input.mimeType.toLowerCase().trim(),
+      fileName: sanitizeFileName(input.fileName),
+      fileSize: input.fileSize,
+      expiresIn: this.uploadExpiresSec,
+    };
+  }
+
   assertCompanyLogoKeyScope(
     storageKey: string,
     ownerId: string,
@@ -224,11 +362,12 @@ export class StorageService {
   }
 
   validateKnowledgeUpload(fileName: string, mimeType: string, fileSize: number): void {
-    const kind = classifyMime(mimeType);
+    const kind = classifyKnowledgeDocument(fileName, mimeType);
     if (kind !== 'document') {
       throw new BadRequestException({
         code: 'FILE_TYPE_NOT_ALLOWED',
-        message: 'Only PDF, DOCX, and TXT files are supported for knowledge base',
+        message:
+          'Only PDF, DOCX, TXT, CSV, and JSON files are supported for knowledge base',
       });
     }
     const max = maxBytesForKind('document');

@@ -1,42 +1,37 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Building2, Check, ChevronDown, Loader2, Plus } from "@/lib/icons";
 import { useCompany } from "@/lib/company-context";
+import { cn } from "@/lib/utils";
 import { CreateCompanyModal } from "./create-company-modal";
 
 function companyInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("") || "?";
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("") || "?"
+  );
 }
 
 export function CompanySwitcher({ onNavigate }: { onNavigate?: () => void }) {
-  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [selectingId, setSelectingId] = useState<string | null>(null);
 
-  const {
-    companies,
-    selectedCompany,
-    isLoading,
-    selectCompany,
-  } = useCompany();
-
-  useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  const { companies, selectedCompany, isLoading, selectCompany } = useCompany();
 
   async function pick(id: string) {
     if (selectingId || selectedCompany?.id === id) {
@@ -59,160 +54,166 @@ export function CompanySwitcher({ onNavigate }: { onNavigate?: () => void }) {
 
   const title = isLoading
     ? "Loading workspaces…"
-    : selectedCompany?.name ?? "No workspace";
+    : (selectedCompany?.name ?? "No workspace");
 
   const subtitle = isLoading
     ? "Please wait"
     : selectedCompany
-      ? selectedCompany.websiteUrl ?? `/${selectedCompany.slug}`
+      ? (selectedCompany.websiteUrl ?? `/${selectedCompany.slug}`)
       : "Create a company to continue";
-
-  const rect = triggerRef.current?.getBoundingClientRect();
-  const panelStyle: React.CSSProperties = rect
-    ? {
-        left: Math.max(12, rect.left),
-        width: Math.max(rect.width, 280),
-        bottom: window.innerHeight - rect.top + 10,
-      }
-    : { left: 14, bottom: 88, width: 280 };
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="dash-company-trigger"
-        data-open={open ? "true" : "false"}
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-label="Switch workspace"
-        disabled={isLoading && companies.length === 0}
-      >
-        <span className="dash-company-trigger-icon" aria-hidden>
-          {selectedCompany?.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={selectedCompany.logoUrl} alt="" />
-          ) : (
-            <Building2 size={18} strokeWidth={2} />
-          )}
-        </span>
-        <span className="dash-company-trigger-text">
-          <span className="dash-company-trigger-label">Workspace</span>
-          <span className="dash-company-trigger-title">{title}</span>
-          <span className="dash-company-trigger-sub">{subtitle}</span>
-        </span>
-        <ChevronDown
-          size={18}
-          className="dash-company-trigger-chevron"
-          aria-hidden
-        />
-      </button>
-
-      {open && typeof document !== "undefined"
-        ? createPortal(
-            <>
-              <div
-                className="dash-company-backdrop"
-                onClick={() => setOpen(false)}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          render={
+            <button
+              type="button"
+              className={cn(
+                "flex w-full items-center gap-3 rounded-xl border border-sidebar-border bg-background/60 p-3 text-left transition-colors",
+                "hover:border-sidebar-ring/30 hover:bg-background",
+                "disabled:cursor-not-allowed disabled:opacity-60",
+                open && "border-sidebar-ring/40 bg-background shadow-sm",
+              )}
+              aria-expanded={open}
+              aria-haspopup="listbox"
+              aria-label="Switch workspace"
+              disabled={isLoading && companies.length === 0}
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-sidebar-border bg-sidebar-accent text-sidebar-accent-foreground">
+                {selectedCompany?.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={selectedCompany.logoUrl}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <Building2 size={18} strokeWidth={2} />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Workspace
+                </span>
+                <span className="block truncate text-sm font-medium text-sidebar-foreground">
+                  {title}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {subtitle}
+                </span>
+              </span>
+              <ChevronDown
+                size={18}
+                className={cn(
+                  "shrink-0 text-muted-foreground transition-transform",
+                  open && "rotate-180",
+                )}
                 aria-hidden
               />
-              <div
-                className="dash-company-panel"
-                style={panelStyle}
-                role="listbox"
-                aria-label="Workspaces"
-              >
-                <div className="dash-company-panel-head">
-                  <div>
-                    <p className="dash-company-panel-eyebrow">Workspaces</p>
-                    <p className="dash-company-panel-meta">
-                      {companies.length === 0
-                        ? "None yet"
-                        : `${companies.length} ${companies.length === 1 ? "company" : "companies"}`}
-                    </p>
-                  </div>
-                </div>
+            </button>
+          }
+        />
 
-                <div className="dash-company-panel-list">
-                  {isLoading ? (
-                    <div className="dash-company-panel-empty">
-                      <Loader2 size={20} className="dash-spin" />
-                      Loading…
-                    </div>
-                  ) : companies.length === 0 ? (
-                    <div className="dash-company-panel-empty">
-                      <Building2 size={22} strokeWidth={1.5} opacity={0.4} />
-                      <span>No workspaces yet</span>
-                    </div>
-                  ) : (
-                    companies.map((c) => {
-                      const active = c.isSelected;
-                      const pending = selectingId === c.id;
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          role="option"
-                          aria-selected={active}
-                          className="dash-company-option"
-                          data-active={active ? "true" : "false"}
-                          disabled={!!selectingId}
-                          onClick={() => void pick(c.id)}
-                        >
-                          <span className="dash-company-option-badge">
-                            {c.logoUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={c.logoUrl} alt="" />
-                            ) : (
-                              companyInitials(c.name)
-                            )}
-                          </span>
-                          <span className="dash-company-option-body">
-                            <span className="dash-company-option-name">
-                              {c.name}
-                            </span>
-                            <span className="dash-company-option-sub">
-                              {c.websiteUrl ?? `/${c.slug}`}
-                            </span>
-                          </span>
-                          {pending ? (
-                            <Loader2
-                              size={16}
-                              className="dash-company-option-status dash-spin"
-                            />
-                          ) : active ? (
-                            <Check
-                              size={16}
-                              className="dash-company-option-status"
-                              strokeWidth={2.5}
-                            />
-                          ) : null}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
+        <PopoverContent
+          side="top"
+          align="start"
+          sideOffset={8}
+          className="w-[var(--anchor-width)] min-w-[280px] gap-0 p-0"
+        >
+          <PopoverHeader className="border-b border-border px-4 py-3">
+            <PopoverTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Workspaces
+            </PopoverTitle>
+            <p className="text-sm text-muted-foreground">
+              {companies.length === 0
+                ? "None yet"
+                : `${companies.length} ${companies.length === 1 ? "company" : "companies"}`}
+            </p>
+          </PopoverHeader>
 
-                <div className="dash-company-panel-foot">
-                  <button
-                    type="button"
-                    className="dash-company-create-btn"
-                    onClick={() => {
-                      setOpen(false);
-                      setCreateOpen(true);
-                      onNavigate?.();
-                    }}
-                  >
-                    <Plus size={16} strokeWidth={2.5} />
-                    Create company
-                  </button>
-                </div>
+          <div
+            className="max-h-64 overflow-y-auto p-1.5"
+            role="listbox"
+            aria-label="Workspaces"
+          >
+            {isLoading ? (
+              <div className="flex items-center justify-center gap-2 px-3 py-6 text-sm text-muted-foreground">
+                <Loader2 size={20} className="animate-spin" />
+                Loading…
               </div>
-            </>,
-            document.body,
-          )
-        : null}
+            ) : companies.length === 0 ? (
+              <div className="flex flex-col items-center gap-2 px-3 py-6 text-sm text-muted-foreground">
+                <Building2 size={22} strokeWidth={1.5} className="opacity-40" />
+                <span>No workspaces yet</span>
+              </div>
+            ) : (
+              companies.map((c) => {
+                const active = c.isSelected;
+                const pending = selectingId === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors",
+                      "hover:bg-accent hover:text-accent-foreground",
+                      active && "bg-accent text-accent-foreground",
+                      selectingId && !pending && "opacity-50",
+                    )}
+                    disabled={!!selectingId}
+                    onClick={() => void pick(c.id)}
+                  >
+                    <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted text-xs font-semibold">
+                      {c.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={c.logoUrl}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        companyInitials(c.name)
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">
+                        {c.name}
+                      </span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {c.websiteUrl ?? `/${c.slug}`}
+                      </span>
+                    </span>
+                    {pending ? (
+                      <Loader2 size={16} className="shrink-0 animate-spin" />
+                    ) : active ? (
+                      <Check size={16} className="shrink-0" strokeWidth={2.5} />
+                    ) : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          <div className="border-t border-border p-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full justify-start"
+              onClick={() => {
+                setOpen(false);
+                setCreateOpen(true);
+                onNavigate?.();
+              }}
+            >
+              <Plus size={16} strokeWidth={2.5} />
+              Create company
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
 
       <CreateCompanyModal
         open={createOpen}
